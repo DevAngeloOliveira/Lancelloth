@@ -1181,6 +1181,19 @@ comboUpMacro = upzs
 
 upicone = addIcon("UP", {item=2137, text="UP"},upzs)
 
+-- Read-only diagnostic of the existing Combo list. No spells are cast.
+Lancelloth = Lancelloth or {}
+Lancelloth.Combo = Lancelloth.Combo or {}
+Lancelloth.Combo.plan = function(options)
+  if not Lancelloth.Spells then return nil, "spell registry unavailable" end
+  local cfg = storage[combozPanelName]
+  if type(cfg) ~= "table" or type(cfg.spellzTablez) ~= "table" then
+    return nil, "combo configuration unavailable"
+  end
+  return Lancelloth.Spells.plan(cfg.spellzTablez, options)
+end
+
+
 
 
 
@@ -2318,25 +2331,37 @@ lblInfo:setColor("yellow")
 UI.Separator()
 
 local lastCast = {}
+local function lbDefenseCast(spell, source)
+  if Lancelloth and Lancelloth.Spells then
+    return Lancelloth.Spells.tryCast(spell, source)
+  end
+  say(spell)
+  return true
+end
 macro(100, "Ant Lizy", function()
-  if not lastCast.BuffUm or lastCast.BuffUm <= os.time() then
-      say('concentrate chakra feet')
-     lastCast.BuffUm = os.time() + 15
-  elseif not lastCast.BuffDois or lastCast.BuffDois <= os.time() then
-      say('concentrate chakra feet')
-     lastCast.BuffDois = os.time() + 15
-   end
-end) 
+  local t = os.time()
+  if not lastCast.BuffUm or lastCast.BuffUm <= t then
+    if lbDefenseCast('concentrate chakra feet', "anti_paralyze") then lastCast.BuffUm = t + 15 end
+  elseif not lastCast.BuffDois or lastCast.BuffDois <= t then
+    if lbDefenseCast('concentrate chakra feet', "anti_paralyze") then lastCast.BuffDois = t + 15 end
+  end
+end)
 
-macro(10, "Manashield full",  function()
-  if (hppercent() <= tonumber(storage.vidaa) and manapercent() >= tonumber(storage.manaas) and not hasManaShield()) then
-    say('Mystic defense')
+macro(10, "Manashield full", function()
+  if not player or (g_game.isOnline and not g_game.isOnline()) then return end
+  local hpLimit, mpStart = tonumber(storage.vidaa), tonumber(storage.manaas)
+  local mpLimit, hpStop = tonumber(storage.manaa), tonumber(storage.vidas)
+  local hpValue, mpValue, shield = hppercent(), manapercent(), hasManaShield()
+  -- Preserve existing conditions but allow only one attempted cast per tick.
+  if hpLimit and mpStart and hpValue <= hpLimit and mpValue >= mpStart and not shield then
+    lbDefenseCast('Mystic defense', "manashield")
+    return
   end
-  if (manapercent() <= tonumber(storage.manaa) and hasManaShield()) then
-      say('Mystic defense')
+  if mpLimit and mpValue <= mpLimit and shield then
+    if lbDefenseCast('Mystic defense', "manashield") then return end
   end
-  if (hppercent() >= tonumber(storage.vidas) and hasManaShield()) then
-      say('Mystic kai')
+  if hpStop and hpValue >= hpStop and shield then
+    lbDefenseCast('Mystic kai', "manashield")
   end
 end)
 
