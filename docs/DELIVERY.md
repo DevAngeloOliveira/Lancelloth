@@ -81,3 +81,8 @@ A integracao completa dos produtores de inventario, UI de perfis/catalogo/Combo 
 ### Incremento de inventario
 
 Com o personagem online, `Lancelloth.InventoryGate.setEnabled(true)` ativa a coordenacao cooperativa da sessao; `setEnabled(false)` retorna ao modo legado. Use primeiro em perfil de teste, pois movimentos de equipamento podem esperar uma reserva de loot. O gate nao substitui ACK de servidor nem coordena Cura/Fuga de emergencia. A UI e os switches existentes permanecem. Evidencias da setima rodada em TESTS.md.
+
+
+### Oitava rodada — inventario e retry timing
+
+A26: os waypoints de depositor, withdraw, inbox/depot withdraw, BuySupplies e SellAll agora cooperam com InventoryGate quando habilitado. Dropper adaptado sem carregamento automatico. A22: retry timeout/backoff opt-in, guardas de depot e destino de retirada. As 56 assertions novas e 131 reexecutadas passaram; consulte TESTS.md. As operacoes assincronas, coordenacao de todos os produtores legados e recuperacao automatica de stuck permanecem parciais. Interfaces adicionais, camadas/contexto de perfis, fontes confirmadas de eventos e analytics integral, benchmarking e revisao de UI continuam pendentes. Nao declarar novo PASS in-game apenas por aceite de checkpoint anterior.
