@@ -26,4 +26,14 @@ ok=store:restoreBackup('cfg',{confirmed=true});eq(ok,true);eq(disk.cfg,'older');
 store=fresh();ok,err,info=store:saveJson('cfg','bad');eq(ok,nil);eq(info.altered,false);eq(calls,0)
 store=fresh();disk.cfg='bad';disk['cfg.bak']='bad';value,why,code=store:readJson('cfg');eq(value,nil);eq(code,'json');eq(calls,0)
 store=fresh();ok=store:saveJson('cfg','new');eq(ok,true);eq(disk.cfg,'new');eq(disk['cfg.bak'],'old')
+local backend=dofile('vBot/store_gresources.lua')
+local existsValue=nil
+local writes=0
+local adapter=backend.backend({fileExists=function() return existsValue end,
+  readFileContents=function() return 'old' end,writeFileContents=function() writes=writes+1 end})
+local adapted=M.new(adapter)
+eq(adapted:exists('cfg'),nil);eq(adapted:save('cfg','new'),nil);eq(writes,0)
+existsValue=false;eq(adapted:exists('cfg'),false)
+existsValue=true;eq(adapted:exists('cfg'),true)
+existsValue='unknown';eq(adapted:exists('cfg'),nil)
 print('PASS: '..n..' store fault assertions')
