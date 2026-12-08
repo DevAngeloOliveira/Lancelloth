@@ -3087,7 +3087,7 @@ Panel
     end
 
     -- amulet unequip conditions
-    if storage[panelName].ammyEnabled and getNeck() and getNeck():getId() == getActiveItemId(storage[panelName].ammyId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueAmmy and hppercent() >= storage[panelName].ammyMax) or (not storage[panelName].valueAmmy and manapercent() >= storage[panelName].ammyMax)) then
+    if storage[panelName].ammyEnabled and getNeck() and getNeck():getId() == getActiveItemId(storage[panelName].ammyId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueAmmy and hppercent() >= storage[panelName].ammyMax) or (storage[panelName].valueAmmy and manapercent() >= storage[panelName].ammyMax)) then
       if defaultAmmy then
         local item = findItem(defaultAmmy)
         if item then lbGearDispatch("restore_amulet", moveToSlot, item, SlotNeck, 1) end
