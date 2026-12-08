@@ -4,20 +4,20 @@
   ],
   "itemTable": [
     {
-      "enabled": true,
-      "value": 30,
-      "item": 11862,
-      "index": 1,
+      "sign": "<",
       "origin": "HP",
-      "sign": "<"
+      "enabled": true,
+      "index": 1,
+      "value": 30,
+      "item": 11862
     },
     {
-      "enabled": true,
-      "value": 30,
-      "item": 11862,
-      "index": 2,
+      "sign": "<",
       "origin": "MP",
-      "sign": "<"
+      "enabled": true,
+      "index": 2,
+      "value": 30,
+      "item": 11862
     }
   ],
   "potenabled": true,
