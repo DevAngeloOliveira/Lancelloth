@@ -1,0 +1,25 @@
+{
+  "spellTable": [
+
+  ],
+  "itemTable": [
+    {
+      "item": 11862,
+      "origin": "HP",
+      "sign": "<",
+      "index": 1,
+      "value": 30,
+      "enabled": true
+    },
+    {
+      "item": 11862,
+      "origin": "MP",
+      "sign": "<",
+      "index": 2,
+      "value": 30,
+      "enabled": true
+    }
+  ],
+  "potenabled": true,
+  "enabled": true
+}

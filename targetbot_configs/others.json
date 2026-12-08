@@ -1,0 +1,33 @@
+{
+  "targeting": [
+    {
+      "chase": true,
+      "rpSafe": false,
+      "closeLure": false,
+      "anchor": false,
+      "name": "*",
+      "dontLoot": true,
+      "rePosition": false,
+      "priority": 10,
+      "danger": 1,
+      "maxDistance": 10,
+      "lureCavebot": false,
+      "lure": false,
+      "dynamicLure": false,
+      "faceMonster": false,
+      "keepDistance": false,
+      "avoidAttacks": false
+    }
+  ],
+  "looting": {
+    "maxDanger": 10,
+    "minCapacity": 100,
+    "items": [
+
+    ],
+    "containers": [
+
+    ],
+    "everyItem": false
+  }
+}

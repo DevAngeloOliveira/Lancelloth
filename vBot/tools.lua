@@ -1,0 +1,2 @@
+-- tools tab
+setDefaultTab("Tools")

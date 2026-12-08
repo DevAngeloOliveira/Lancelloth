@@ -1,0 +1,84 @@
+SettingCheckBox < CheckBox
+  text-wrap: true
+  text-auto-resize: true
+  margin-top: 3
+  font: verdana-11px-rounded
+
+LbListRow < Label
+  background-color: alpha
+  focusable: true
+  height: 16
+  font: verdana-11px-rounded
+
+  $hover !focus:
+    background-color: #ffffff14
+
+  $focus:
+    background-color: #3d5a78
+
+LbRowCheckBox < CheckBox
+  anchors.left: parent.left
+  anchors.verticalCenter: parent.verticalCenter
+  width: 15
+  height: 15
+  margin-top: 2
+  margin-left: 3
+
+LbRowRemoveButton < Button
+  anchors.right: parent.right
+  margin-right: 15
+  text-offset: 1 0
+  width: 15
+  height: 15
+
+LbSectionTitle < Label
+  anchors.verticalCenter: parent.top
+  anchors.left: parent.left
+  margin-left: 5
+  font: verdana-11px-rounded
+
+LbHint < Label
+  font: verdana-11px-rounded
+  color: #b4b4b4
+  text-wrap: true
+  text-auto-resize: true
+
+LbEmptyHint < Label
+  font: verdana-11px-rounded
+  color: #b4b4b4
+  text-align: center
+  text-wrap: true
+  phantom: true
+
+LbFooterStatus < Label
+  height: 18
+  font: verdana-11px-rounded
+  color: #dfdfdf
+  text-align: left
+  text-offset: 4 0
+  background-color: #0000004d
+
+LbStatusSaved < LbFooterStatus
+  color: #4cc24c
+
+LbStatusPending < LbFooterStatus
+  color: #ffaa00
+
+LbStatusError < LbFooterStatus
+  color: #ff7b7b
+  background-color: #5a1e1e80
+
+LbStatusUnavailable < LbFooterStatus
+  color: #b4b4b4
+
+LbFooterAction < Button
+  height: 18
+  font: verdana-11px-rounded
+
+PreButton < PreviousButton
+  background: #363636
+  height: 15
+
+NexButton < NextButton
+  background: #363636
+  height: 15
