@@ -112,9 +112,9 @@ targetbotMacro = macro(100, function()
   local highestPriorityParams = nil
   for i, creature in ipairs(creatures) do
     local hppc = creature:getHealthPercent()
-    if hppc and hppc > 0 then
-      local path = findPath(player:getPosition(), creature:getPosition(), 7, {ignoreLastCreature=true, ignoreNonPathable=true, ignoreCost=true, ignoreCreatures=true})
-      if creature:isMonster() and (oldTibia or creature:getType() < 3) and path then
+    if hppc and hppc > 0 and creature:isMonster() and (oldTibia or creature:getType() < 3) then
+      local path = findPath(pos, creature:getPosition(), 7, {ignoreLastCreature=true, ignoreNonPathable=true, ignoreCost=true, ignoreCreatures=true})
+      if path then
         local params = TargetBot.Creature.calculateParams(creature, path) -- return {craeture, config, danger, priority}
         dangerLevel = dangerLevel + params.danger
         if params.priority > 0 then
