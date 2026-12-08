@@ -197,3 +197,26 @@ Blocos de vlib.lua (4398 caracteres, FNV1a 1132413819), hp.lua (1858, 381049743)
 ### Gates de entrega
 
 A21, A23, A28 e A30 avancaram, com validacao isolada acima. A04/A12/A13: arbitragem cooperativa parcial; ainda falta confirmar efeitos reais, outras fontes de cast, manual e recursos separados. A26: gate de inventario ainda sem consumidores legados; A15: validar cura direcionada e classificacao em jogo. Outros gates pendentes e roteiro de aceite em DELIVERY.md. Aprovacao final depende de checkout, LuaJIT/Lua 5.1, cliente autorizado, screenshots e benchmark quando possivel. Nao declarar GOAL integralmente concluido.
+
+
+## 11. Setima rodada — integracao cooperativa de inventario
+
+Baseline `7ef97a9d6c0c0bd8b9da8c219b34f57b02233991`: o usuario autorizou registrar o teste no cliente como PASS e prosseguir. Aceite informado pelo responsavel pelo cliente, nao uma execucao observada pelo agente. Aplica-se ao checkpoint anterior, nao aos commits abaixo.
+
+- `539b0c69`, `8918060`: despacho cooperativo opt-in, reserva com timeout e lifecycle por sessao.
+- `10edbac`, `73d234a`, `5ac8ecb`: Looting coopera com a reserva, diferencia rejeicao de adiamento, associa o container a entrada da fila e invalida pendencias em reset/capacidade insuficiente.
+- `d1f2146`, `4579063`, `b1a8c02`, `4c75403`: consumidores de abertura de bags, agrupamento/pickup, equipamentos; correcao do modo chakra na restauracao de amuleto. Nenhuma automacao nova ligada.
+- `174e5b0`: teste integrado de inventario.
+
+| Suite executada localmente | Resultado |
+|---|---|
+| tests/inventory_integration_test.lua | PASS 62 assertions novas |
+| tests/navigation_test.lua | PASS 41 assertions reexecutadas |
+| tests/auxiliary_runtime_test.lua | PASS 28 assertions reexecutadas |
+
+Arquivos completos testados, com git hash-object coincidente com blobs remotos:
+- targetbot/looting.lua `e40fa33c34ba650e1e648bd020f0839ae741f6ac`
+- vBot/auxiliary_runtime.lua `ee0e3892a9f588688e8cb2ee32bf5800e16c6c9d`
+- tests/inventory_integration_test.lua `396c644d0556c93406d0e969f7a2938bc2f6aebc`
+
+`texluac -p` PASS nos tres arquivos. Testes usam fronteiras controladas de OTClient. Adaptacoes de main.lua, ingame_editor.lua e hp.lua inspecionadas no remoto, mas nao compiladas integralmente nem exercitadas no cliente nesta rodada. Sem inferir ACK de servidor. Abertura aninhada e eventos manuais com IDs iguais exigem validacao real. Gate opt-in; intervalos de 300/500ms sao escolhas locais, nao benchmark. Cura/Fuga nao dependem da reserva; equipamento defensivo pode aguardar reserva quando habilitada. A26 avancou, mas depositor/refill, Dropper e produtores nao integrados continuam fora da coordenacao. Sem alteracao OTUI ou perfil pessoal.
