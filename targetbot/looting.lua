@@ -14,6 +14,18 @@ local status = ""
 local lastFoodConsumption = 0
 local generation = 0
 
+local function inventoryGate()
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  if gate and gate.isEnabled and gate.isEnabled() then return gate end
+end
+
+local function dispatchInventory(operation, timeoutMs, fn, ...)
+  local gate = inventoryGate()
+  if gate then return gate.dispatch("target_loot", operation, timeoutMs, fn, ...) end
+  local ok, result = pcall(fn, ...)
+  return ok and result ~= false
+end
+
 local function nonnegative(value)
   local n = tonumber(value)
   if not n or n ~= n or n == math.huge or n < 0 then return nil end
@@ -128,7 +140,7 @@ TargetBot.Looting.process = function(targets, dangerLevel)
     TargetBot.Looting.resetRuntime()
     return false
   end
-  if waitingForContainer and now > waitingUntil then waitingForContainer = nil end
+  if waitingForContainer and now >= waitingUntil then waitingForContainer = nil end
   if (not items[1] and not ui.everyItem:isOn()) or not containers[1] then
     status = ""
     return false
@@ -154,8 +166,13 @@ TargetBot.Looting.process = function(targets, dangerLevel)
     return false
   end
 
-  if waitTill > now then
+  if waitTill > now or waitingForContainer then
     return true
+  end
+  local gate = inventoryGate()
+  if gate and not gate.canDispatch() then
+    status = "Inventory busy"
+    return false
   end
   local containers = g_game.getContainers() or {}
   local lootContainers = TargetBot.Looting.getLootContainers(containers)
@@ -207,7 +224,11 @@ TargetBot.Looting.process = function(targets, dangerLevel)
   waitingForContainer = container:getId()
   waitingUntil = now + 2000
   waitTill = now + math.min(g_game.getPing(),100)
-  g_game.open(container)
+  if not dispatchInventory("open_corpse", 500, g_game.open, container) then
+    waitingForContainer, waitingUntil, waitTill = nil, 0, 0
+    status = "Open deferred"
+    return false
+  end
 
   return true
 end
@@ -233,8 +254,9 @@ TargetBot.Looting.getLootContainers = function(containers)
   end
   if not lootContainers[1] then
     if toOpen then
-      g_game.open(toOpen[1], toOpen[2])
-      waitTill = now + 500 -- wait 0.5s
+      if dispatchInventory("open_destination", 500, g_game.open, toOpen[1], toOpen[2]) then
+        waitTill = now + 500 -- wait 0.5s
+      end
       return lootContainers
     end
     -- check containers one more time, maybe there's any loot container
@@ -242,8 +264,9 @@ TargetBot.Looting.getLootContainers = function(containers)
       if not containersById[container:getContainerItem():getId()] and not container.lootContainer then
         for slot, item in ipairs(container:getItems()) do
           if item:isContainer() and containersById[item:getId()] then
-            g_game.open(item)
-            waitTill = now + 500 -- wait 0.5s
+            if dispatchInventory("open_destination", 500, g_game.open, item) then
+              waitTill = now + 500 -- wait 0.5s
+            end
             return lootContainers
           end
         end
@@ -254,8 +277,9 @@ TargetBot.Looting.getLootContainers = function(containers)
       local item = getInventoryItem(slot)
       if item and item:isContainer() and not openedContainersById[item:getId()] then
         -- container which is not opened yet, let's open it
-        g_game.open(item)
-        waitTill = now + 500 -- wait 0.5s
+        if dispatchInventory("open_destination", 500, g_game.open, item) then
+          waitTill = now + 500 -- wait 0.5s
+        end
         return lootContainers
       end
     end
@@ -270,15 +294,18 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
     if item:isContainer() and not itemsById[item:getId()] then
       nextContainer = item
     elseif itemsById[item:getId()] or (ui.everyItem:isOn() and not item:isContainer()) then
-      item.lootTries = (item.lootTries or 0) + 1
-      if item.lootTries < 5 then -- if can't be looted within 0.5s then skip it
-        return TargetBot.Looting.lootItem(lootContainers, item)
+      if (item.lootTries or 0) < 4 then
+        if TargetBot.Looting.lootItem(lootContainers, item) then
+          item.lootTries = (item.lootTries or 0) + 1
+        end
+        return
       end
     elseif storage.foodItems and storage.foodItems[1] and lastFoodConsumption + 5000 < now then
       for _, food in ipairs(storage.foodItems) do
         if item:getId() == food.id then
-          g_game.use(item)
-          lastFoodConsumption = now
+          if dispatchInventory("use_food", 300, g_game.use, item) then
+            lastFoodConsumption = now
+          end
           return
         end
       end
@@ -287,19 +314,22 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
 
   -- no more items to loot, open next container
   if nextContainer then
-    nextContainer.lootTries = (nextContainer.lootTries or 0) + 1
-    if nextContainer.lootTries < 2 then -- max 0.6s to open it
+    if (nextContainer.lootTries or 0) < 1 then
       waitingForContainer = nextContainer:getId()
       waitingUntil = now + 2000
       waitTill = now + 300 -- give it 0.3s to open
-      g_game.open(nextContainer, container)
+      if dispatchInventory("open_nested", 500, g_game.open, nextContainer, container) then
+        nextContainer.lootTries = (nextContainer.lootTries or 0) + 1
+      else
+        waitingForContainer, waitingUntil, waitTill = nil, 0, 0
+      end
       return
     end
   end
   
   -- looting finished, remove container from list
+  if not dispatchInventory("close_corpse", 300, g_game.close, container) then return end
   container.lootContainer = false
-  g_game.close(container)
   table.remove(TargetBot.Looting.list, storage.extras.lootLast and #TargetBot.Looting.list or 1) 
 end
 
@@ -317,17 +347,23 @@ TargetBot.Looting.lootItem = function(lootContainers, item)
     for _, container in ipairs(lootContainers) do
       for slot, citem in ipairs(container:getItems()) do
         if item:getId() == citem:getId() and citem:getCount() < 100 then
-          g_game.move(item, container:getSlotPosition(slot - 1), count)
-          waitTill = now + 300 -- give it 0.3s to move item
-          return
+          if dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(slot - 1), count) then
+            waitTill = now + 300 -- give it 0.3s to move item
+            return true
+          end
+          return false
         end
       end
     end
   end
 
   local container = lootContainers[1]
-  g_game.move(item, container:getSlotPosition(container:getItemsCount()), 1)
-  waitTill = now + 300 -- give it 0.3s to move item
+  if not container then return false end
+  if dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(container:getItemsCount()), 1) then
+    waitTill = now + 300 -- give it 0.3s to move item
+    return true
+  end
+  return false
 end
 
 onContainerOpen(function(container, previousContainer)
