@@ -95,7 +95,7 @@ function M.new(storage)
     -- No world API: unknown metadata, but session-only coordination remains usable.
     if not meta and err=="world and character required" then meta={} end
     if not meta then return false,err end
-    if meta.manaCost and (not finite(mana) or mana<meta.manaCost) then return false,"mana" end
+    if meta.manaCost and meta.manaCost>0 and (not finite(mana) or mana<meta.manaCost) then return false,"mana" end
     if lastAny and time-lastAny<gap then return false,"shared_gap" end
     local last=attempts[k]
     if last and time-last< (meta.cooldownMs or 0) then return false,"spell_cooldown" end
@@ -114,6 +114,10 @@ function M.new(storage)
     lastAny,attempts[k]=time,time
     local g=meta.group and key(meta.group)
     if g and meta.groupCooldownMs then groups[g]=time+meta.groupCooldownMs end
+    for p,e in pairs(pending) do
+      if time<e.time or time-e.time>2000 then pending[p]=nil end
+    end
+    pending[k]=nil
     if dispatch then pending[k]=event else counts.dispatchFailures=counts.dispatchFailures+1 end
     return true
   end
@@ -141,6 +145,11 @@ function M.plan(entries, opts, metadata)
   if not finite(steps) or steps%1~=0 or steps<1 or steps>64
       or not finite(interval) or interval<=0 then return nil,"invalid steps or interval" end
   if #entries>256 then return nil,"too many entries" end
+  if metadata~=nil and type(metadata)~="table" then return nil,"invalid metadata" end
+  if opts.mana~=nil and (not finite(opts.mana) or opts.mana<0) then return nil,"invalid mana" end
+  if opts.monsters~=nil and (not finite(opts.monsters) or opts.monsters<0) then return nil,"invalid monster count" end
+  if opts.minAreaMonsters~=nil and (not finite(opts.minAreaMonsters) or opts.minAreaMonsters<0) then return nil,"invalid area threshold" end
+  if not finite((steps-1)*interval) then return nil,"invalid horizon" end
   local simulated=M.new({})
   simulated.sync("simulation",0,"simulation","simulation")
   local mana=opts.mana
