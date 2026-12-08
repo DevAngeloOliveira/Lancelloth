@@ -93,7 +93,12 @@ local oldTibia = g_game.getClientVersion() < 960
 
 -- main loop, controlled by config
 targetbotMacro = macro(100, function()
+  if not player or (g_game.isOnline and not g_game.isOnline()) then
+    TargetBot.Looting.resetRuntime()
+    return
+  end
   local pos = player:getPosition()
+  if not pos then return end
   local specs = g_map.getSpectatorsInRange(pos, false, 6, 6) -- 12x12 area
   local creatures = 0
   for i, spec in ipairs(specs) do
@@ -176,7 +181,10 @@ end)
 -- config, its callback is called immediately, data can be nil
 config = Config.setup("targetbot_configs", configWidget, "json", function(name, enabled, data)
   lbProfileStatus(name, enabled, data) -- F9: so o texto da linha Status
-  if not data then
+  if type(data) ~= "table" then
+    TargetBot.Looting.resetRuntime()
+    lastAction, cavebotAllowance, dangerValue, looterStatus = 0, 0, 0, ""
+    TargetBot.walkTo(nil)
     if not lbStatusErr then ui.status.right:setText("Off") end
     return targetbotMacro.setOff() 
   end
@@ -185,6 +193,8 @@ config = Config.setup("targetbot_configs", configWidget, "json", function(name, 
     TargetBot.Creature.addConfig(value)
   end
   TargetBot.Looting.update(data["looting"] or {})
+  lastAction, cavebotAllowance, dangerValue, looterStatus = 0, 0, 0, ""
+  TargetBot.walkTo(nil)
 
   -- add configs
   if lbStatusErr then
