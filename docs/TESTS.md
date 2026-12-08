@@ -88,3 +88,29 @@ Status refere-se a inspecao estatica, nunca aceite de runtime.
 ### Gates restantes do Prompt Master
 
 Perfis completos por personagem/contexto, camadas compostas, Spell Registry/Combo Tester, buffs, cura de aliados, coordenacao global, navegacao e inventario avancados, analytics e integracoes externas ainda nao concluidos. Necessarios checkout integral, ambiente LuaJIT e cliente autorizado para validar contratos, UI, eventos, cooldowns e performance. Nao declarar GOAL concluido antes de satisfazer os criterios de aceite. Nenhum OTUI ou arquivo de perfil alterado por esta iteracao.
+
+
+## 7. Terceira rodada — navegacao, loot e perfis Recovery (2026-12-08)
+
+Baseline remoto: `2f89ab5e3ea27b476fcbcb45115628c612b3b215`, apos o push do usuario. A diferenca de conteudo em relacao a `2a8dee8` era o backup local de cura. Usuario informou que a versao anterior funcionou no seu cliente; nao e uma execucao observada pelo agente nem aceite dos novos commits.
+
+### Evidencia
+
+- `4f8a47b`: CaveBot reinicia retries por waypoint, passa prev=false em falhas e aceita limite opt-in por acao.
+- `46c9008`, `f0868ef`, `0d50743`: limpeza de estado do Looting/TargetBot, validacao de limites, invalidacao de callbacks, espera de abertura de container. Janela de correlacao de abertura de 2 s e heuristica local; nao representa confirmacao de latencia do servidor.
+- `807e803`, `54cf77f`: builder de wildcard com escape e tratamento de falha de regex; preserva regex explicita antiga ate edicao. Prioridade pura/desempates ainda nao alterados.
+- `a647e57`: `texlua tests/navigation_test.lua` PASS 41 assertions. Usa corpo real do macro e modulos reais, com fronteiras do cliente isoladas.
+- Os cinco arquivos completos foram reconstruidos a partir do ZIP auditado e diffs remotos. `git hash-object` coincidiu com os blobs remotos: `cavebot/cavebot.lua` 7bf6134481bdf94ccccf3cf6f065ffbe6ce427d2, `targetbot/creature.lua` 27f51344933a30e339c94d36e8e24ff6ef5ddef0, `targetbot/creature_editor.lua` 57b85c36ce9a2ae427262c43880268d64e06de87, `targetbot/looting.lua` 2483a3fcde50f6d5f663b34a47919294a018c068, `targetbot/target.lua` b6fcb7c99277ba4f39d052c72bbca9042f50c813. `texluac -p` PASS 5/5. Teste navigation blob cb5fc685e6eaa137839f8bffa7982b352941c9b4.
+- `a5df2f7`, `a32c5a9`: catalogo manual de perfis Recovery por mundo/personagem; API opcional; preserva snapshot anterior e exige confirmacao e desligamento dos switches para trocar. Nao ha troca automatica nem UI nova.
+- `2240543`: `texlua tests/recovery_profiles_test.lua` PASS 37 assertions usando modulo recovery_profiles exato (blob 75745494100afc72886ad49e3a806b3c1485f2b3) e copia local funcionalmente equivalente do validador Recovery da rodada anterior, nao checkout integral. Teste blob 7b0ec5ab48f158c61b4c74410a6df898b3ba596f. `texluac -p` PASS no novo modulo e nos dois scripts de teste; integracao hp.lua requer validacao no cliente.
+
+### Delta de rastreabilidade
+
+- A21 parcial: builder de regex e protecao de matching; efeitos colaterais da prioridade e desempates pendentes.
+- A22 parcial: isolamento de retries e limite opcional por acao; timeout/backoff por tempo, recovery de stuck e validacao de rota real pendentes.
+- A29 parcial: limites, fila, callbacks e estado transitorio protegidos; correlacao de container por ID e operacoes reais ainda requerem runtime.
+- Perfis Recovery: API de snapshots nomeados implementada; persistencia pelo storage do cliente, sem autosave de perfil, seletor visual, troca automatica por contexto ou camadas compostas. Verificar recarga, troca de personagem, restore e arquivos de configuracao no cliente.
+
+### Proximos gates
+
+Buff Management, cura de aliados, coordenacao global de acoes, Spell Registry/Combo Tester, lifecycle de flags Cave, validacao profunda de persistencia, analytics, inventario e integracoes externas permanecem pendentes total ou parcialmente. Nao houve alteracao de OTUI ou perfis reais pelo agente. Sem clone integral (DNS), LuaJIT ou OTClient neste ambiente; nenhum benchmark real. As 78 novas assertions isoladas nao representam aceite in-game. Testar na main atual apos git pull.
