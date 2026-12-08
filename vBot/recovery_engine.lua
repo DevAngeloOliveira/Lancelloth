@@ -105,6 +105,50 @@ function M.validateRule(rule)
   return true
 end
 
+-- Session-local attempt throttle. No guessed server durations; only the
+-- configured cooldownMs is used. An attempt is not a confirmed cast.
+function M.newAttemptTracker()
+  local attempts, scope, previous = {}, nil, nil
+  local tracker = {}
+  local function key(rule)
+    if type(rule) ~= "table" then return nil end
+    if type(rule.spell) == "string" then
+      return "spell:" .. rule.spell:match("^%s*(.-)%s*$"):lower()
+    end
+    if M.isFiniteNumber(rule.item) then
+      return "item:" .. tostring(rule.item)
+    end
+  end
+  local function duration(rule)
+    local ms = rule.cooldownMs
+    return M.isFiniteNumber(ms) and ms > 0 and ms or 0
+  end
+  function tracker:reset()
+    attempts, scope, previous = {}, nil, nil
+  end
+  function tracker:sync(session, time)
+    if not M.isFiniteNumber(time) then self:reset(); return false end
+    if scope ~= session or (previous and time < previous) then
+      attempts = {}
+    end
+    scope, previous = session, time
+    return true
+  end
+  function tracker:isCoolingDown(rule, time)
+    local k = key(rule)
+    local last = k and attempts[k]
+    if not last or not M.isFiniteNumber(time) or time < last.time then return false end
+    return time - last.time < math.max(last.duration, duration(rule))
+  end
+  function tracker:record(rule, time)
+    local k = key(rule)
+    if k and M.isFiniteNumber(time) then
+      attempts[k] = {time = time, duration = duration(rule)}
+    end
+  end
+  return tracker
+end
+
 function M.matchesCondition(entry, state)
   if type(entry) ~= "table" or type(state) ~= "table" then
     return false
@@ -193,6 +237,10 @@ function M.canExecuteItem(entry, state, runtime)
 
   if not M.matchesCondition(entry, state) then
     return false, "condition_not_met"
+  end
+
+  if type(runtime.isItemOnCooldown) == "function" and runtime.isItemOnCooldown(entry) then
+    return false, "cooldown"
   end
 
   if type(runtime.hasItem) == "function" and not runtime.hasItem(entry.item) then
