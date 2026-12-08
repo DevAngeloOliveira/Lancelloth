@@ -220,3 +220,31 @@ Arquivos completos testados, com git hash-object coincidente com blobs remotos:
 - tests/inventory_integration_test.lua `396c644d0556c93406d0e969f7a2938bc2f6aebc`
 
 `texluac -p` PASS nos tres arquivos. Testes usam fronteiras controladas de OTClient. Adaptacoes de main.lua, ingame_editor.lua e hp.lua inspecionadas no remoto, mas nao compiladas integralmente nem exercitadas no cliente nesta rodada. Sem inferir ACK de servidor. Abertura aninhada e eventos manuais com IDs iguais exigem validacao real. Gate opt-in; intervalos de 300/500ms sao escolhas locais, nao benchmark. Cura/Fuga nao dependem da reserva; equipamento defensivo pode aguardar reserva quando habilitada. A26 avancou, mas depositor/refill, Dropper e produtores nao integrados continuam fora da coordenacao. Sem alteracao OTUI ou perfil pessoal.
+
+
+## 13. Oitava rodada — consumidores de inventario e navegacao
+
+Baseline: `ea4d902d7b79e6567ac7e4d99ce36de3eeceae3e`. Nenhum novo aceite no cliente foi observado nesta rodada. O PASS informado anteriormente pelo usuario continua associado ao checkpoint anterior.
+
+- `d8299d0`: reserva cooperativa dos waypoints de inventario existentes, sem consumo de retry em deferral. Janela de 500 ms e escolha local, nao medida nem confirmacao de lote assincrono.
+- `268b538`: Dropper inativo, normalizacao de IDs e gate opcional de 300 ms; sem ativacao de descarte.
+- `405a869`: protecao contra ausencia de caminho/depot e destino de withdraw invalido ou cheio.
+- `17ad7fe`: timeout/backoff opt-in por acao; pausa ao exceder timeout de retry, sem recuperacao automatica.
+- `1ab4819`, `54d8846`: testes de regressao adicionais.
+
+| Comando executado localmente | Resultado |
+|---|---|
+| texlua tests/waypoint_inventory_test.lua | PASS 27 assertions novas |
+| texlua tests/navigation_timing_test.lua | PASS 29 assertions novas |
+| texlua tests/navigation_test.lua | PASS 41 assertions reexecutadas |
+| texlua tests/inventory_integration_test.lua | PASS 62 assertions reexecutadas |
+| texlua tests/auxiliary_runtime_test.lua | PASS 28 assertions reexecutadas |
+
+56 assertions novas, 131 reexecutadas, 187 ao todo nesta sessao. Testes exercitam codigo real em ambiente isolado; nao provam operacoes de servidor. Arquivos completos com git hash-object coincidente com o remoto e texluac -p aprovado:
+- cavebot/cavebot.lua `0eb877bac5542da46b1f225797f2b9269e088f99`
+- vBot/Dropper.lua `c95133d3a96dc33a0eb82869e794dad17071b84d`
+- vBot/new_cavebot_lib.lua `85b0208437ddef9e4fdf91963146c0768753243a`
+- tests/waypoint_inventory_test.lua `079ff16649ba349f64807716a48950b46f5a9e32`
+- tests/navigation_timing_test.lua `a4c63d9722f119bdd6b09925cf664d760c3d7e2d`.
+
+A22 e A26 avancaram. Timeout depende de retornar ao executor, inclui esperas posteriores ao primeiro retry, nao e detector continuo de stuck. Gate reserva apenas callbacks sincronos dos waypoints listados, nao confirma efeitos ou abrange vendas assincronas, bank, scripts customizados e chamadas diretas. Dropper permanece inativo. Sem mudancas de OTUI ou perfis. Clone integral ainda bloqueado por DNS; sem execucao direta no cliente nem LuaJIT. Requisitos restantes em DELIVERY.md.
