@@ -102,8 +102,10 @@ TargetBot.Creature.calculateParams = function(creature, path)
   local priority = 0
   local danger = 0
   local selectedConfig = nil
+  local safetyVeto = false
   for _, config in ipairs(configs) do
-    local config_priority = TargetBot.Creature.calculatePriority(creature, config, path)
+    local config_priority, blocked = TargetBot.Creature.calculatePriority(creature, config, path)
+    safetyVeto = safetyVeto or blocked == true
     if config_priority > priority then
       priority = config_priority
       danger = TargetBot.Creature.calculateDanger(creature, config, path)
@@ -114,11 +116,27 @@ TargetBot.Creature.calculateParams = function(creature, path)
     config = selectedConfig,
     creature = creature,
     danger = danger,
-    priority = priority
+    priority = safetyVeto and 0 or priority,
+    safetyVeto = safetyVeto,
+    pathLength = #path,
   }
 end
 
 TargetBot.Creature.calculateDanger = function(creature, config, path)
   -- config is based on creature_editor
-  return config.danger
+  local danger = tonumber(config.danger)
+  return danger and danger == danger and danger >= 0 and danger < math.huge and danger or 0
+end
+
+-- Stable tie-breaking without additional path calculations. Equal scores
+-- retain the current target first, then prefer shorter path and lower HP.
+TargetBot.Creature.prefer = function(a, b, currentTarget)
+  if not b then return true end
+  if a.priority ~= b.priority then return a.priority > b.priority end
+  local ac, bc = a.creature == currentTarget, b.creature == currentTarget
+  if ac ~= bc then return ac end
+  if a.pathLength ~= b.pathLength then return a.pathLength < b.pathLength end
+  local ah, bh = a.creature:getHealthPercent(), b.creature:getHealthPercent()
+  if ah ~= bh then return ah < bh end
+  return a.creature:getId() < b.creature:getId()
 end

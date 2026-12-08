@@ -13,7 +13,8 @@ function M.backend(gr)
     exists = function(path)
       local ok, r = pcall(gr.fileExists, path)
       if not ok then return nil, tostring(r) end
-      return r and true or false
+      if type(r) ~= "boolean" then return nil, "fileExists sem resultado booleano" end
+      return r
     end,
     read = function(path)
       local ok, r = pcall(gr.readFileContents, path)

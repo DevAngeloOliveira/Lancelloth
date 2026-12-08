@@ -1842,13 +1842,16 @@ curars2(hpPanel)
 
 -- Recovery and Fuga share one executor per resource. Preserve the original
 -- 100/500ms evaluation cadence; one attempted action per resource per tick.
-local function lbRunRecovery(kind)
+local function lbRunRecovery(kind, preview)
   if not player or (g_game.isOnline and not g_game.isOnline()) then
     lbRecoveryAttempts:reset()
     return
   end
   local session = tostring(player:getName())
-  if g_game.getWorldName then session = tostring(g_game.getWorldName()) .. ":" .. session end
+  if type(g_game.getWorldName) == "function" then
+    local ok, world = pcall(g_game.getWorldName)
+    if ok and type(world) == "string" then session = #world .. ":" .. world .. session end
+  end
   if not lbRecoveryAttempts:sync(session, now) then return end
   local spell = kind == "spell"
   local state
@@ -1865,6 +1868,7 @@ local function lbRunRecovery(kind)
         state = state or getRecoveryState()
         local selected = recoveryEngine.selectNextAction(cfg[listKey], state, runtime, {sortByPriority = true})
         if selected then
+          if preview then return true end
           lbRecoveryAttempts:record(selected, now)
           if spell then
             if Lancelloth and Lancelloth.Spells then
@@ -1888,6 +1892,7 @@ macro(500, function() lbRunRecovery("item") end)
 Lancelloth = Lancelloth or {}
 Lancelloth.Recovery = {
   engine = recoveryEngine,
+  hasEligibleSpell = function() return lbRunRecovery("spell", true) == true end,
   applyMysticPreset = function(panelOrTable)
     if type(panelOrTable) == "table" then
       return recoveryEngine.applyMysticPreset(panelOrTable)
@@ -2302,24 +2307,78 @@ Panel
   sioListWindow.minFriendHp:setValue(storage[panelName].minFriendHp)
   sioListWindow.Distance:setValue(storage[panelName].distance)
 
-  local healItem
+  local loaded, allyEngine = pcall(dofile, "/vBot/ally_recovery.lua")
+  if not loaded or type(allyEngine) ~= "table" or type(allyEngine.select) ~= "function" then
+    warn("Curar Amigos: motor indisponivel; nenhum cast automatico.")
+    return
+  end
+
+  local function positionSnapshot(p)
+    if not p then return nil end
+    return {x = p.x, y = p.y, z = p.z}
+  end
+
+  -- Preserve the existing toggle, formula, sliders and item selection.
+  -- Resolve current eligibility once per cycle, without cached friendship.
   macro(200, function()
-    if storage[panelName].enabled and storage[panelName].spellName:len() > 0 and manapercent() > storage[panelName].minMana then
-      for _, spec in ipairs(getSpectators()) do
-        if not spec:isLocalPlayer() then
-          if spec:isPlayer() and storage[panelName].minFriendHp >= spec:getHealthPercent() and isFriend(spec:getName()) then
-            if storage[panelName].spellHeal then
-              saySpell(storage[panelName].spellName .. ' "' .. spec:getName(), 100)
-              return
-            end
-            healItem = findItem(storage[panelName].id)
-            if storage[panelName].itemHeal and distanceFromPlayer(spec:getPosition()) <= storage[panelName].distance and healItem then
-              useWith(storage[panelName].id, spec)
-              return
-            end
-          end
+    local cfg = storage[panelName]
+    if type(cfg) ~= "table" or cfg.enabled ~= true or not player
+        or (g_game.isOnline and not g_game.isOnline()) then return end
+    local pos = positionSnapshot(player:getPosition())
+    if not pos then return end
+    local candidates, refs = {}, {}
+    for _, spec in ipairs(getSpectators() or {}) do
+      if spec:isPlayer() and not spec:isLocalPlayer() then
+        local id = spec:getId()
+        local name = spec:getName()
+        if id ~= nil and type(name) == "string" then
+          refs[id] = spec
+          candidates[#candidates+1] = {
+            id = id, name = name, hp = spec:getHealthPercent(),
+            position = positionSnapshot(spec:getPosition()),
+            isPlayer = true, isLocalPlayer = false,
+            friend = isFriend(spec) == true,
+            enemy = isEnemy(spec) == true,
+            visible = spec.canShoot and spec:canShoot() == true or false,
+          }
         end
       end
+    end
+    local state = {
+      position = pos, mpPercent = manapercent(),
+      isUsing = vBot and vBot.isUsing or false,
+    }
+    local runtime = {
+      canSpell = function(spell)
+        if canCast and not canCast(spell) then return false end
+        if Lancelloth and Lancelloth.Spells then
+          return Lancelloth.Spells.canAttempt(spell) == true
+        end
+        return type(saySpell) == "function"
+      end,
+      canItem = function(item)
+        return findItem(item) ~= nil
+      end,
+    }
+    local action = allyEngine.select(cfg, state, candidates, runtime)
+    if not action then return end
+    local target = refs[action.targetId]
+    if not target or target:getName() ~= action.targetName
+        or not target:isPlayer() or target:isLocalPlayer()
+        or not target:canShoot() or not isFriend(target) or isEnemy(target) then return end
+    local targetPos, currentPos = target:getPosition(), player:getPosition()
+    local health = target:getHealthPercent()
+    if not targetPos or not currentPos or targetPos.z ~= currentPos.z
+        or math.max(math.abs(targetPos.x-currentPos.x), math.abs(targetPos.y-currentPos.y)) > cfg.distance
+        or not health or health <= 0 or health > cfg.minFriendHp then return end
+    if action.kind == "spell" then
+      if Lancelloth and Lancelloth.Spells then
+        Lancelloth.Spells.tryCast(action.spell, "friend_healer", action.targetName)
+      else
+        saySpell(action.spell .. ' "' .. action.targetName, 100)
+      end
+    elseif action.kind == "item" and not (vBot and vBot.isUsing) and findItem(action.item) then
+      useWith(action.item, target)
     end
   end)
  end
@@ -2718,6 +2777,16 @@ Panels.AutoEquip(hpPanel7)
 
 
 
+-- Optional coordination of existing gear moves. Emergency Cure/Fuga item
+-- actions intentionally remain outside this inventory gate.
+local function lbGearDispatch(operation, fn, ...)
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  if gate and gate.isEnabled and gate.isEnabled() then
+    return gate.dispatch("equipment", operation, 300, fn, ...)
+  end
+  return fn(...)
+end
+
 function jewelleryEquip(parent)
   if not parent then
     parent = panel
@@ -3005,34 +3074,40 @@ Panel
     -- ring unequip conditions
     if storage[panelName].ringEnabled and getFinger() and getFinger():getId() == getActiveItemId(storage[panelName].ringId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueRing and hppercent() >= storage[panelName].ringMax) or (storage[panelName].valueRing and manapercent() >= storage[panelName].ringMax)) then
       if defaultRing then
-        moveToSlot(findItem(defaultRing), SlotFinger, 1)
+        local item = findItem(defaultRing)
+        if item then lbGearDispatch("restore_ring", moveToSlot, item, SlotFinger, 1) end
       else
         for _,container in pairs(getContainers()) do
-          g_game.move(getFinger(), container:getSlotPosition(container:getItemsCount()))
-          return
+          if container:getItemsCount() < container:getCapacity() and not container.lootContainer then
+            lbGearDispatch("unequip_ring", g_game.move, getFinger(), container:getSlotPosition(container:getItemsCount()), 1)
+            return
+          end
         end
       end
     end
 
     -- amulet unequip conditions
-    if storage[panelName].ammyEnabled and getNeck() and getNeck():getId() == getActiveItemId(storage[panelName].ammyId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueAmmy and hppercent() >= storage[panelName].ammyMax) or (not storage[panelName].valueAmmy and manapercent() >= storage[panelName].ammyMax)) then
+    if storage[panelName].ammyEnabled and getNeck() and getNeck():getId() == getActiveItemId(storage[panelName].ammyId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueAmmy and hppercent() >= storage[panelName].ammyMax) or (storage[panelName].valueAmmy and manapercent() >= storage[panelName].ammyMax)) then
       if defaultAmmy then
-        moveToSlot(findItem(defaultAmmy), SlotNeck, 1)
+        local item = findItem(defaultAmmy)
+        if item then lbGearDispatch("restore_amulet", moveToSlot, item, SlotNeck, 1) end
       else
         for _,container in pairs(getContainers()) do
-          g_game.move(getNeck(), container:getSlotPosition(container:getItemsCount()))
-          return
+          if container:getItemsCount() < container:getCapacity() and not container.lootContainer then
+            lbGearDispatch("unequip_amulet", g_game.move, getNeck(), container:getSlotPosition(container:getItemsCount()), 1)
+            return
+          end
         end
       end
     end
 
     -- ring equip conditions
     if storage[panelName].ringEnabled and (not getFinger() or getFinger():getId() ~= getActiveItemId(storage[panelName].ringId)) and (not storage[panelName].pzCheck or not isInPz()) and ((not storage[panelName].valueRing and hppercent() <= storage[panelName].ringMin) or (storage[panelName].valueRing and manapercent() <= storage[panelName].ringMin)) then
-      moveToSlot(ringToEquip, SlotFinger, 1)
+      if ringToEquip then lbGearDispatch("equip_ring", moveToSlot, ringToEquip, SlotFinger, 1) end
     end
     -- amulet equip conditions
     if storage[panelName].ammyEnabled and (not getNeck() or getNeck():getId() ~= getActiveItemId(storage[panelName].ammyId)) and (not storage[panelName].pzCheck or not isInPz()) and ((not storage[panelName].valueAmmy and hppercent() <= storage[panelName].ammyMin) or (storage[panelName].valueAmmy and manapercent() <= storage[panelName].ammyMin)) then
-      moveToSlot(ammyToEquip, SlotNeck, 1)
+      if ammyToEquip then lbGearDispatch("equip_amulet", moveToSlot, ammyToEquip, SlotNeck, 1) end
     end
   end)
   -- end of function
@@ -3060,9 +3135,9 @@ perto = tonumber(storage.melee)
   if not g_game.isAttacking() then return end
   targett = g_game.getAttackingCreature()
     if getDistanceBetween(pos(),targett:getPosition())>1 then
-        moveToSlot(distancia, SlotLeft)--dist
+        if distancia and distancia > 0 then lbGearDispatch("weapon", moveToSlot, distancia, SlotLeft) end
   else
-        moveToSlot(perto, SlotLeft)--melee
+        if perto and perto > 0 then lbGearDispatch("weapon", moveToSlot, perto, SlotLeft) end
     end
 end,hpPanel5)
 

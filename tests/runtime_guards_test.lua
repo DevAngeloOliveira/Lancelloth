@@ -18,7 +18,7 @@ local function eq(a,b)
 end
 
 -- Recovery: real selection engine, fake client actions and snapshot.
-local recoveryCode=block("hp.lua","local function lbRunRecovery(kind)","\nLancelloth = Lancelloth or {}")
+local recoveryCode=block("hp.lua","local function lbRunRecovery(kind, preview)","\nLancelloth = Lancelloth or {}")
 local recoveryEngine=dofile("vBot/recovery_engine.lua")
 local calls,callbacks={},{}
 local online,blocked=true,false
@@ -52,7 +52,8 @@ local function loadEnv(code,name,environment)
   if setfenv then local fn=assert(loadChunk(code,name));setfenv(fn,environment);return fn end
   return assert(load(code,name,"t",environment))
 end
-loadEnv(recoveryCode,"recovery_dispatch",env)()
+local preview=loadEnv(recoveryCode..'\nreturn function() return lbRunRecovery("spell", true) == true end',"recovery_dispatch",env)()
+eq(preview(),true);eq(#calls,0)
 callbacks[100](); eq(#calls,1);eq(calls[1],"fuga")
 unavailable=true;callbacks[100]();eq(calls[2],"cura")
 callbacks[500]();eq(calls[3],102)

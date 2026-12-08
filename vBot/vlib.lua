@@ -42,14 +42,34 @@ do
             if not sync() then return false, "offline" end
             return registry.setSharedGap(ms)
         end
-        function API.canAttempt(spell)
+        local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true}
+        function API.canAttempt(spell, source)
             if not sync() then return false, "offline" end
-            return registry.canAttempt(spell, now, mana())
-        end
-        function API.tryCast(spell, source)
-            local allowed, reason = API.canAttempt(spell)
+            local allowed, reason = registry.canAttempt(spell, now, mana())
             if not allowed then return false, reason end
-            local sent, result = pcall(say, spell)
+            -- Opt-in with a positive shared interval. Never recurse: Recovery
+            -- previews query the registry without a lower-priority source.
+            if deferredSources[source] and registry.getSharedGap and registry.getSharedGap() > 0 then
+                local recovery = Lancelloth.Recovery
+                if recovery and type(recovery.hasEligibleSpell) == "function" then
+                    local ok, pending = pcall(recovery.hasEligibleSpell)
+                    if not ok then return false, "recovery_preview_failed" end
+                    if pending then return false, "recovery_priority" end
+                end
+            end
+            return true
+        end
+        function API.tryCast(spell, source, targetName)
+            local allowed, reason = API.canAttempt(spell, source)
+            if not allowed then return false, reason end
+            local payload = spell
+            if targetName ~= nil then
+                if type(targetName) ~= "string" or not targetName:match("%S") or targetName:find('[%c"]') then
+                    return false, "invalid target name"
+                end
+                payload = spell .. ' "' .. targetName
+            end
+            local sent, result = pcall(say, payload)
             local dispatched = sent and result ~= false
             registry.record(spell, now, source, dispatched)
             if not dispatched then return false, "dispatch_failed" end
@@ -493,65 +513,58 @@ end
 -- c can be creature or string
 -- if exected then adds name or name and creature to tables
 -- returns boolean
+-- Keep legacy globals for compatibility, but do not cache mutable party/list
+-- membership across edits, creature replacement or character changes.
 CachedFriends = {}
 CachedEnemies = {}
+local function playerList()
+    return type(storage.playerList) == "table" and storage.playerList or {}
+end
+local function listed(list, name)
+    if type(list) ~= "table" then return false end
+    for _, entry in pairs(list) do
+        if entry == name then return true end
+    end
+    return false
+end
 function isFriend(c)
-    local name = c
-    if type(c) ~= "string" then
-        if c == player then return true end
+    if not c then return false end
+    local name, p
+    if type(c) == "string" then name = c else
+        p = c
+        if player and c == player then return true end
+        if not c.getName then return false end
         name = c:getName()
     end
-
-    if CachedFriends[c] then return true end
-    if CachedEnemies[c] then return false end
-
-    if table.find(storage.playerList.friendList, name) then
-        CachedFriends[c] = true
-        return true
-    elseif vBot.BotServerMembers[name] ~= nil then
-        CachedFriends[c] = true
-        return true
-    elseif storage.playerList.groupMembers then
-        local p = c
-        if type(c) == "string" then p = getCreatureByName(c, true) end
-        if not p then return false end
-        if p:isLocalPlayer() then return true end
-        if p:isPlayer() then
-            if p:isPartyMember() then
-                CachedFriends[c] = true
-                CachedFriends[p] = true
-                return true
-            end
-        end
-    else
-        return false
+    if type(name) ~= "string" then return false end
+    local cfg = playerList()
+    if listed(cfg.friendList, name) then return true end
+    if vBot.BotServerMembers and vBot.BotServerMembers[name] ~= nil then return true end
+    if cfg.groupMembers then
+        p = p or getCreatureByName(name, true)
+        if p and p:isLocalPlayer() then return true end
+        if p and p:isPlayer() and p:isPartyMember() then return true end
     end
+    return false
 end
 
--- similar to isFriend but lighter version
--- accepts only name string
--- returns boolean
 function isEnemy(c)
-    local name = c
-    local p
-    if type(c) ~= "string" then
-        if c == player then return false end
-        name = c:getName()
-        p = c
-    end
-    if not name then return false end
-    if not p then
+    if not c then return false end
+    local name, p
+    if type(c) == "string" then
+        name = c
         p = getCreatureByName(name, true)
-    end
-    if not p then return end
-    if p:isLocalPlayer() then return end
-
-    if p:isPlayer() and table.find(storage.playerList.enemyList, name) or
-        (storage.playerList.marks and not isFriend(name)) or p:getEmblem() == 2 then
-        return true
     else
-        return false
+        if player and c == player then return false end
+        p = c
+        if not p.getName then return false end
+        name = p:getName()
     end
+    if not p or not name or p:isLocalPlayer() then return false end
+    local cfg = playerList()
+    return (p:isPlayer() and listed(cfg.enemyList, name))
+        or (cfg.marks and not isFriend(p)) == true
+        or (p.getEmblem and p:getEmblem() == 2) == true
 end
 
 function getPlayerDistribution()
@@ -1252,3 +1265,16 @@ diamondArrowArea = [[
     11111
     01110
 ]]
+
+
+-- Optional diagnostics and inventory coordination, independent of legacy bots.
+do
+    local ok, err = pcall(function()
+        local inventory = dofile("/vBot/inventory_gate.lua")
+        local metrics = dofile("/vBot/hunt_metrics.lua")
+        local adapter = dofile("/vBot/auxiliary_runtime.lua")
+        Lancelloth = Lancelloth or {}
+        adapter.install(Lancelloth, inventory, metrics)
+    end)
+    if not ok then warn("Lancelloth auxiliary APIs unavailable: " .. tostring(err)) end
+end

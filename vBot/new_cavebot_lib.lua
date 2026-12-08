@@ -259,8 +259,13 @@ end
 local depositerLockerTarget = nil
 local depositerLockerReachRetries = 0
 function CaveBot.ReachDepot()
+    if not player then return false end
     local pPos = player:getPosition()
-    local tiles = getNearTiles(player:getPosition())
+    if not pPos then return false end
+    if depositerLockerTarget and depositerLockerTarget.z ~= pPos.z then
+        depositerLockerTarget, depositerLockerReachRetries = nil, 0
+    end
+    local tiles = getNearTiles(pPos) or {}
 
     for i, tile in pairs(tiles) do
         for i, item in pairs(tile:getItems()) do
@@ -280,15 +285,14 @@ function CaveBot.ReachDepot()
     local candidates = {}
 
     if not depositerLockerTarget or distanceFromPlayer(depositerLockerTarget, pPos) > 12 then
-        for i, tile in pairs(g_map.getTiles(posz())) do
+        depositerLockerTarget = nil
+        for i, tile in pairs(g_map.getTiles(posz()) or {}) do
             local tPos = tile:getPosition()
             for i, item in pairs(tile:getItems()) do
                 if table.find(LOCKERS_LIST, item:getId()) then
-                    local lockerTilePos = tile:getPosition()
-                          lockerTilePos.x = lockerTilePos.x + LOCKER_ACCESSTILE_MODIFIERS[item:getId()][1]
-                          lockerTilePos.y = lockerTilePos.y + LOCKER_ACCESSTILE_MODIFIERS[item:getId()][2]
-                    local lockerTile = g_map.getTile(lockerTilePos)
-                    if not lockerTile:hasCreature() then
+                    local offset = LOCKER_ACCESSTILE_MODIFIERS[item:getId()]
+                    local lockerTile = offset and g_map.getTile({x=tPos.x+offset[1], y=tPos.y+offset[2], z=tPos.z})
+                    if lockerTile and not lockerTile:hasCreature() then
                         if findPath(pos(), tPos, 20, {ignoreNonPathable = false, precision = 1, ignoreCreatures = true}) then
                             local distance = getDistanceBetween(tPos, pPos)
                             table.insert(candidates, {pos=tPos, dist=distance})
@@ -303,7 +307,8 @@ function CaveBot.ReachDepot()
         end
     end
 
-    depositerLockerTarget = depositerLockerTarget or candidates[1].pos
+    depositerLockerTarget = depositerLockerTarget or (candidates[1] and candidates[1].pos)
+    if not depositerLockerTarget then return false end
 
     if depositerLockerTarget then
         if not CaveBot.MatchPosition(depositerLockerTarget) then
@@ -445,10 +450,14 @@ end
 -- @param destination is object
 -- @return void
 function CaveBot.WithdrawItem(id, amount, fromDepot, destination)
+    if type(id) ~= "number" or id <= 0 or id >= math.huge or id % 1 ~= 0
+        or type(amount) ~= "number" or amount <= 0 or amount >= math.huge or amount % 1 ~= 0 then return false end
     if destination and type(destination) == "string" then
         destination = getContainerByName(destination)
     end
     local itemCount = itemAmount(id)
+    if type(itemCount) ~= "number" then return false end
+    if itemCount >= amount then return true end
     local depot
     for i, container in pairs(getContainers()) do
         if container:getName():lower():find("depot box") or container:getName():lower():find("your inbox") then
@@ -472,9 +481,7 @@ function CaveBot.WithdrawItem(id, amount, fromDepot, destination)
         end
     end
 
-    if itemCount >= amount then 
-        return true 
-    end
+    if not destination or destination:getCapacity() <= #destination:getItems() then return false end
 
     local toMove = amount - itemCount
     for i, item in pairs(depot:getItems()) do

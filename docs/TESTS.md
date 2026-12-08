@@ -133,3 +133,118 @@ Baseline remoto: `efdddbe4d3a94f9ba74745113f5e2cbd19457fd2`, apos novo push do u
 - A12/A13 parcial: gate opcional compartilhado e metadados manuais, simulacao offline. Faltam prioridade global efetiva, confirmacao confiavel de cast/exhaust, range/target validado e correlacao robusta de eventos. Echo observado nao e sucesso. Nao houve teste de dano ou benchmark real.
 - A24 parcial: TimeSpell continua com tempos de sessao e persistencia protegida da rodada anterior; monitoramento confirmado e recast por status especifico ainda pendentes.
 - GUI de catalogo/Combo Tester, perfis compostos/contextuais, inventario, friend healer, analytics completo, integracoes externas, demais gates do Prompt Master permanecem pendentes. Nenhum OTUI ou perfil pessoal alterado pelo agente.
+
+
+## 9. Quinta rodada — cura de aliados, inventario e metricas
+
+Baseline remoto: `bbe8485467e7362ac544417745df9dd1473a8ce6`. Comparacao com `761e50d`: apenas backup local de cura alterado pelo usuario, preservado. A integracao GitHub apresentou dois timeouts no inicio e voltou a responder. DNS do git direto permaneceu indisponivel.
+
+- `acbae6e`, `f8ab481`, `8c96eb7`: motores independentes de selecao de aliado, reserva cooperativa de inventario e metricas observadas.
+- `662d1cd`, `37794aa`: classificacao atual de amigos/inimigos sem cache permanente, formula base de magia com alvo opcional e integracao do seletor ao painel Curar Amigos existente. Verifica HP, piso, distancia, visibilidade, mana e switches. Item autorizado pode ser selecionado quando a magia nao for elegivel, nao apos um despacho de resultado desconhecido. Nao ha teste in-game do adaptador hp.lua, da formula de magia com alvo, nem regressao PvP completa.
+- `6608037`, `82c8571`: API opcional de reserva de inventario e coleta de XP, sem inicializacao automatica de hunt nem interceptacao dos produtores legados.
+- `659e7d9`: `texlua tests/round5_test.lua` PASS 61 assertions; `699fc28`: `texlua tests/auxiliary_runtime_test.lua` PASS 28 assertions. Executados localmente em arquivos completos cujos hashes Git coincidem com os blobs remotos:
+  - ally_recovery.lua `7716d5acbdf76d5fc57d7a176bd380b802add015`
+  - inventory_gate.lua `496cefb7f8305b7d1f2ef8445be40d32d9da3e55`
+  - hunt_metrics.lua `ea9c6bb7a3595f55290256726a77679535642f15`
+  - auxiliary_runtime.lua `49c2e410a302983d516fbf85d28bf62bd4b54833`
+  - round5_test.lua `e8d13fe317ac4dc103f9da7d5b909791d45039ed`
+  - auxiliary_runtime_test.lua `c89067d933bf8e9e3a43cd6bc39405a7b03ae7a9`.
+- `texluac -p` PASS nos seis arquivos acima. Testes dos adaptadores isolam as fronteiras do cliente; nao produzem telemetria real. `hp.lua` e `vBot/vlib.lua` integrais nao compilados localmente nesta rodada.
+
+### Delta de aceite
+
+A15 parcial: seletor integrado, consulta atual de amizade e fallback autorizado; falta validar a API de visibilidade e magia com alvo no OTClient, catalogo de aliados independente por personagem e regressao de classificacao PvP. A26 parcial: reserva cooperativa com timeout/token, sem integracao de loot, equip, reopen ou demais produtores. Analytics parcial: coleta de XP opt-in e API de observacoes; kills/loot/consumo ainda sem fontes automaticas verificadas, sem dashboard ou estimativa de lucro total. A03/A13: alvo opcional registra tentativa de formula base, nao confirma cura. Pendentes tambem GUI Combo Tester, arbitro de prioridades, camadas de perfis, navegacao avancada e integracoes seletivas. Nenhum OTUI ou perfil pessoal alterado pelo agente. Validar a nova rodada no cliente antes de ampliar os consumidores.
+
+
+## 10. Sexta rodada — falhas de persistencia, lifecycle e prioridade cooperativa
+
+Baseline: `315b65c36e07e350094256d4be8fd572bb990191`. Foram reabertos os dois documentos originais, incluindo A01–A30. Clone direto novamente falhou por DNS; nao houve checkout integral nem cliente OTClient. Nenhuma alteracao OTUI ou de perfil pessoal.
+
+- Store: `22339da`, `400262d`; teste `f90d64a`, `61a6a96`. Rotacao com tentativa de restaurar backup anterior, alias de caminho recusado, codec protegido, fileExists ambiguo bloqueia escrita.
+- Cave: `4c6bdf2`, `d562039`, `a600524`; teste `ece7aec`. Intencao exclusiva por sessao/perfil, sem apagar outras chaves.
+- Lua local: `f625533`, `d3beb42`. Validacao de fonte antes de persistir/reload, falhas isoladas; nao e sandbox.
+- Target: `eeeb72b`, `d6aa74c`, `46c4d51`; teste scripts/target `6577d36`. Veto RP Safe sem efeito colateral dentro do score, desempate deterministico. Um veto de config correspondente tem precedencia sobre configs menos restritivas; validar perfis sobrepostos no cliente.
+- Spell gate: `e4e09cf`, `c6e0345`, `433c231`, `83414ba`; testes `0ae65f5`, `40eb593`. Prioridade opt-in de Recovery no intervalo compartilhado, sem cursor avancado em adiamento. Nao arbitra todas as fontes ou acoes de inventario; sem preempcao.
+
+### Execucao local efetiva (texlua, texluac)
+
+| Suite | Resultado |
+|---|---|
+| tests/store_faults_test.lua | PASS 50 assertions (6f18f47f19218ec7cc17a8e3f60a7b4258b277b0) |
+| tests/return_intent_test.lua | PASS 26 assertions (db84ba99c1fb88512d6f8ffbd6a94e39f51052a9) |
+| tests/script_and_target_test.lua | PASS 48 assertions (ce147474d5cda38d549382917b21446080d7c06f) |
+| tests/priority_gate_test.lua | PASS 26 assertions (c4193c67744381069dcf79d055e68c100f2511ff) |
+| tests/spell_registry_test.lua | PASS 53 assertions reexecutadas, nao novas |
+| tests/runtime_guards_test.lua | parse PASS; suite modificada ainda nao reexecutada no checkout |
+
+150 novas assertions, mais 53 reexecutadas. Testes de backend usam falhas controladas em memoria, nao falhas fisicas do VFS. Tests de prioridade usam registro real e blocos reais de integracao, com fronteiras do cliente e selecao de regra controladas. O teste de Target verifica score/veto/desempate; nao executa o macro completo de targeting.
+
+Arquivos completos locais reconstruidos, hashes Git coincidentes com blobs remotos e `texluac -p` PASS:
+- vBot/lancelloth_store.lua 2f34e34abdec0d0ba42c1a9e85438e103cfa9829
+- vBot/store_gresources.lua db1ca730a2e756ded8a3a58b86c5e3c670b9ec69
+- vBot/cavebot_control_panel.lua e7c557c467819757de219271c8438a2d6d647b13
+- cavebot/supply_check.lua 96725cfb4423bece73c0facd4c5a4a4500d2907e
+- cavebot/depositor.lua c3c19f1fb8fc64cedde637229a3e485f7dd5861a
+- tools.lua f01e823774f8d4a7b285241313fca510ca391512
+- cavebot/actions.lua 2bfbfbc3769c96c083682543cc82eb41e970cbe6
+- targetbot/creature_priority.lua 3cf8bcbb715776ff815612ad62d2c2bbba1da17b
+- targetbot/creature.lua 9467323e31cbee1fa242e03d57e9679b3d2d0142
+- targetbot/target.lua b099fd82cb78e4c5d6ad3d9f82671edb0a90e3b8
+- vBot/spell_registry.lua d44bd084e8d457783500f6b549afef3c918abd4a
+
+Blocos de vlib.lua (4398 caracteres, FNV1a 1132413819), hp.lua (1858, 381049743) e ingame_editor.lua (1808, 3953707632) conferidos local/remoto e exercitados no teste. Nao equivale a compilacao desses tres arquivos completos. Os quatro novos testes e o teste atualizado passaram em parse. PowerShell runner `tests/run_all.ps1` adicionado para o checkout real, nao executado neste ambiente (PowerShell indisponivel). Nenhuma alegacao de LuaJIT, UI, FPS, exhaust ou dano real validado.
+
+### Gates de entrega
+
+A21, A23, A28 e A30 avancaram, com validacao isolada acima. A04/A12/A13: arbitragem cooperativa parcial; ainda falta confirmar efeitos reais, outras fontes de cast, manual e recursos separados. A26: gate de inventario ainda sem consumidores legados; A15: validar cura direcionada e classificacao em jogo. Outros gates pendentes e roteiro de aceite em DELIVERY.md. Aprovacao final depende de checkout, LuaJIT/Lua 5.1, cliente autorizado, screenshots e benchmark quando possivel. Nao declarar GOAL integralmente concluido.
+
+
+## 11. Setima rodada — integracao cooperativa de inventario
+
+Baseline `7ef97a9d6c0c0bd8b9da8c219b34f57b02233991`: o usuario autorizou registrar o teste no cliente como PASS e prosseguir. Aceite informado pelo responsavel pelo cliente, nao uma execucao observada pelo agente. Aplica-se ao checkpoint anterior, nao aos commits abaixo.
+
+- `539b0c69`, `8918060`: despacho cooperativo opt-in, reserva com timeout e lifecycle por sessao.
+- `10edbac`, `73d234a`, `5ac8ecb`: Looting coopera com a reserva, diferencia rejeicao de adiamento, associa o container a entrada da fila e invalida pendencias em reset/capacidade insuficiente.
+- `d1f2146`, `4579063`, `b1a8c02`, `4c75403`: consumidores de abertura de bags, agrupamento/pickup, equipamentos; correcao do modo chakra na restauracao de amuleto. Nenhuma automacao nova ligada.
+- `174e5b0`: teste integrado de inventario.
+
+| Suite executada localmente | Resultado |
+|---|---|
+| tests/inventory_integration_test.lua | PASS 62 assertions novas |
+| tests/navigation_test.lua | PASS 41 assertions reexecutadas |
+| tests/auxiliary_runtime_test.lua | PASS 28 assertions reexecutadas |
+
+Arquivos completos testados, com git hash-object coincidente com blobs remotos:
+- targetbot/looting.lua `e40fa33c34ba650e1e648bd020f0839ae741f6ac`
+- vBot/auxiliary_runtime.lua `ee0e3892a9f588688e8cb2ee32bf5800e16c6c9d`
+- tests/inventory_integration_test.lua `396c644d0556c93406d0e969f7a2938bc2f6aebc`
+
+`texluac -p` PASS nos tres arquivos. Testes usam fronteiras controladas de OTClient. Adaptacoes de main.lua, ingame_editor.lua e hp.lua inspecionadas no remoto, mas nao compiladas integralmente nem exercitadas no cliente nesta rodada. Sem inferir ACK de servidor. Abertura aninhada e eventos manuais com IDs iguais exigem validacao real. Gate opt-in; intervalos de 300/500ms sao escolhas locais, nao benchmark. Cura/Fuga nao dependem da reserva; equipamento defensivo pode aguardar reserva quando habilitada. A26 avancou, mas depositor/refill, Dropper e produtores nao integrados continuam fora da coordenacao. Sem alteracao OTUI ou perfil pessoal.
+
+
+## 13. Oitava rodada — consumidores de inventario e navegacao
+
+Baseline: `ea4d902d7b79e6567ac7e4d99ce36de3eeceae3e`. Nenhum novo aceite no cliente foi observado nesta rodada. O PASS informado anteriormente pelo usuario continua associado ao checkpoint anterior.
+
+- `d8299d0`: reserva cooperativa dos waypoints de inventario existentes, sem consumo de retry em deferral. Janela de 500 ms e escolha local, nao medida nem confirmacao de lote assincrono.
+- `268b538`: Dropper inativo, normalizacao de IDs e gate opcional de 300 ms; sem ativacao de descarte.
+- `405a869`: protecao contra ausencia de caminho/depot e destino de withdraw invalido ou cheio.
+- `17ad7fe`: timeout/backoff opt-in por acao; pausa ao exceder timeout de retry, sem recuperacao automatica.
+- `1ab4819`, `54d8846`: testes de regressao adicionais.
+
+| Comando executado localmente | Resultado |
+|---|---|
+| texlua tests/waypoint_inventory_test.lua | PASS 27 assertions novas |
+| texlua tests/navigation_timing_test.lua | PASS 29 assertions novas |
+| texlua tests/navigation_test.lua | PASS 41 assertions reexecutadas |
+| texlua tests/inventory_integration_test.lua | PASS 62 assertions reexecutadas |
+| texlua tests/auxiliary_runtime_test.lua | PASS 28 assertions reexecutadas |
+
+56 assertions novas, 131 reexecutadas, 187 ao todo nesta sessao. Testes exercitam codigo real em ambiente isolado; nao provam operacoes de servidor. Arquivos completos com git hash-object coincidente com o remoto e texluac -p aprovado:
+- cavebot/cavebot.lua `0eb877bac5542da46b1f225797f2b9269e088f99`
+- vBot/Dropper.lua `c95133d3a96dc33a0eb82869e794dad17071b84d`
+- vBot/new_cavebot_lib.lua `85b0208437ddef9e4fdf91963146c0768753243a`
+- tests/waypoint_inventory_test.lua `079ff16649ba349f64807716a48950b46f5a9e32`
+- tests/navigation_timing_test.lua `a4c63d9722f119bdd6b09925cf664d760c3d7e2d`.
+
+A22 e A26 avancaram. Timeout depende de retornar ao executor, inclui esperas posteriores ao primeiro retry, nao e detector continuo de stuck. Gate reserva apenas callbacks sincronos dos waypoints listados, nao confirma efeitos ou abrange vendas assincronas, bank, scripts customizados e chamadas diretas. Dropper permanece inativo. Sem mudancas de OTUI ou perfis. Clone integral ainda bloqueado por DNS; sem execucao direta no cliente nem LuaJIT. Requisitos restantes em DELIVERY.md.

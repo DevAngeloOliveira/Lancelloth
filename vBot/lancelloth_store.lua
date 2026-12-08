@@ -44,8 +44,10 @@ end
 -- true | false | nil, erro
 function Store:exists(path)
   local e, err = call(self.backend.exists, path)
-  if e == nil and err then return nil, "nao foi possivel verificar " .. path .. ": " .. err end
-  return e and true or false
+  if type(e) ~= "boolean" then
+    return nil, "nao foi possivel verificar " .. path .. ": " .. tostring(err or "resultado nao booleano")
+  end
+  return e
 end
 
 -- texto | nil, erro, codigo ("ausente", "leitura", "tamanho")
@@ -79,11 +81,15 @@ end
 function Store:save(path, data, opts)
   if type(data) ~= "string" then return nil, "conteudo a gravar deve ser texto", { altered = false } end
   if #data > M.MAX_BYTES then return nil, "conteudo grande demais", { altered = false } end
+  if type(path) ~= "string" or path == "" then return nil, "caminho invalido", { altered = false } end
   local isValid = opts and opts.isValid
   local e, eerr = self:exists(path)
   if e == nil then return nil, eerr .. "; nada foi alterado", { altered = false } end
 
   local old, bak, rotated = nil, (opts and opts.backupPath) or (path .. M.BACKUP_SUFFIX), false
+  if type(bak) ~= "string" or bak == "" or bak == path then
+    return nil, "caminho de backup invalido", { altered = false }
+  end
   if e then
     local rerr
     old, rerr = self:read(path)
@@ -94,10 +100,19 @@ function Store:save(path, data, opts)
       valido = okV and res and true or false
     end
     if valido then
+      -- Preserve an existing backup in memory before rotating it. If the
+      -- rotation fails, try to restore the old backup; principal stays intact.
+      local previous, priorError, priorCode = self:read(bak)
+      if previous == nil and priorCode ~= "ausente" then
+        return nil, "copia anterior ilegivel: " .. tostring(priorError), { altered = false }
+      end
       local ok, berr = writeVerified(self, bak, old)
       if not ok then
-        return nil, "copia de seguranca " .. bak .. " nao conferida (" .. berr .. "); "
-          .. path .. " nao foi alterado", { altered = false }
+        local backupRestored = previous ~= nil and writeVerified(self, bak, previous) == true
+        return nil, "copia de seguranca " .. bak .. " nao conferida (" .. tostring(berr) .. "); "
+          .. path .. " nao foi alterado; "
+          .. (backupRestored and "backup anterior restaurado" or "backup pode estar incompleto"),
+          { altered = false, backupAltered = not backupRestored, backupRestored = backupRestored }
       end
       rotated = true
     end
@@ -133,14 +148,14 @@ function Store:readJson(path, opts)
   local jerr
   if s then
     local v
-    v, jerr = self.json.decode(s, opts)
+    v, jerr = call(self.json.decode, s, opts)
     if v ~= nil then return v end
-    err, code = path .. ": " .. jerr, "json"
+    err, code = path .. ": " .. tostring(jerr or "JSON invalido"), "json"
   end
   if code == "json" or code == "tamanho" then
     local bak = path .. M.BACKUP_SUFFIX
     local bs = self:read(bak)
-    if bs and self.json.decode(bs, opts) ~= nil then
+    if bs and call(self.json.decode, bs, opts) ~= nil then
       return nil, err .. "; ha copia valida em " .. bak, "corrompido_com_bak", { backupPath = bak }
     end
   end
@@ -257,8 +272,8 @@ end
 -- Codifica antes de tocar no disco: erro de codificacao nao altera nada.
 function Store:saveJson(path, value, opts)
   assert(self.json, "lancelloth_store: modulo JSON nao carregado")
-  local s, err = self.json.encode(value, opts)
-  if not s then return nil, "nao foi possivel codificar: " .. err .. "; nada foi alterado", { altered = false } end
+  local s, err = call(self.json.encode, value, opts)
+  if type(s) ~= "string" then return nil, "nao foi possivel codificar: " .. tostring(err or "sem texto") .. "; nada foi alterado", { altered = false } end
   local json = self.json
   return self:save(path, s, { isValid = function(old) return json.decode(old) ~= nil end })
 end

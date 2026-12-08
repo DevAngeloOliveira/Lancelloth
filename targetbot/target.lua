@@ -111,7 +111,8 @@ targetbotMacro = macro(100, function()
   else
     creatures = specs
   end
-  local highestPriority = 0
+  local currentTarget = g_game.getAttackingCreature()
+  local cancelCurrent = false
   local dangerLevel = 0
   local targets = 0
   local highestPriorityParams = nil
@@ -122,10 +123,10 @@ targetbotMacro = macro(100, function()
       if path then
         local params = TargetBot.Creature.calculateParams(creature, path) -- return {craeture, config, danger, priority}
         dangerLevel = dangerLevel + params.danger
+        if params.safetyVeto and creature == currentTarget then cancelCurrent = true end
         if params.priority > 0 then
           targets = targets + 1
-          if params.priority > highestPriority then
-            highestPriority = params.priority
+          if TargetBot.Creature.prefer(params, highestPriorityParams, currentTarget) then
             highestPriorityParams = params
           end
           if ui.editor.debug:isOn() then
@@ -134,6 +135,11 @@ targetbotMacro = macro(100, function()
         end
       end
     end
+  end
+
+  -- Apply a safety cancellation only after all candidates were evaluated.
+  if cancelCurrent and g_game.getAttackingCreature() == currentTarget then
+    g_game.cancelAttackAndFollow()
   end
 
   -- reset walking

@@ -1,5 +1,11 @@
 TargetBot.Creature.calculatePriority = function(creature, config, path)
   -- config is based on creature_editor
+  if type(config) ~= "table" or type(path) ~= "table" then return 0, false end
+  local distanceLimit, basePriority = tonumber(config.maxDistance), tonumber(config.priority)
+  if not distanceLimit or distanceLimit ~= distanceLimit or distanceLimit < 0 or distanceLimit == math.huge
+      or not basePriority or basePriority ~= basePriority or math.abs(basePriority) == math.huge then
+    return 0, false
+  end
   local priority = 0
   local currentTarget = g_game.getAttackingCreature()
 
@@ -9,17 +15,13 @@ TargetBot.Creature.calculatePriority = function(creature, config, path)
   end
 
   -- check if distance is ok
-  if #path > config.maxDistance then
-    if config.rpSafe then
-      if currentTarget == creature then
-        g_game.cancelAttackAndFollow()  -- if not, stop attack (pvp safe)
-      end
-    end
-    return priority
+  if #path > distanceLimit then
+    if config.rpSafe then return 0, true end
+    return priority, false
   end
 
   -- add config priority
-  priority = priority + config.priority
+  priority = priority + basePriority
   
   -- extra priority for close distance
   local path_length = #path
@@ -36,10 +38,7 @@ TargetBot.Creature.calculatePriority = function(creature, config, path)
 
     if config.rpSafe then
       if getCreaturesInArea(creature:getPosition(), largeRuneArea, 3) > 0 then
-        if currentTarget == creature then
-          g_game.cancelAttackAndFollow()
-        end
-        return 0 -- pvp safe
+        return 0, true -- pvp safe veto; caller owns side effects
       end
     end
   end
@@ -57,5 +56,5 @@ TargetBot.Creature.calculatePriority = function(creature, config, path)
     priority = priority + 0.2
   end
 
-  return priority
+  return priority, false
 end

@@ -262,18 +262,31 @@ CaveBot.registerAction("follow", "#FF8400", function(value, retries, prev)
 end)
 
 CaveBot.registerAction("function", "red", function(value, retries, prev)
-  local prefix = "local retries = " .. retries .. "\nlocal prev = " .. tostring(prev) .. "\nlocal delay = CaveBot.delay\nlocal gotoLabel = CaveBot.gotoLabel\n"
-  prefix = prefix .. "local macro = function() warn('Macros inside cavebot functions are not allowed') end\n"
-  for extension, callbacks in pairs(CaveBot.Extensions) do
-    prefix = prefix .. "local " .. extension .. " = CaveBot.Extensions." .. extension .. "\n"
-  end
-  local status, result = pcall(function() 
-    return assert(load(prefix .. value, "cavebot_function"))()
-  end)
-  if not status then
-    warn("warn in cavebot function:\n" .. result)
+  if type(value) ~= "string" or value:sub(1, 1) == string.char(27) then
+    warn("CaveBot: function action requires local Lua source text.")
     return false
-  end  
+  end
+  retries = type(retries) == "number" and retries >= 0 and retries < math.huge and math.floor(retries) or 0
+  local prefix = "local retries = " .. retries .. "\nlocal prev = " .. tostring(prev == true) .. "\nlocal delay = CaveBot.delay\nlocal gotoLabel = CaveBot.gotoLabel\n"
+  prefix = prefix .. "local macro = function() warn('Macros inside cavebot functions are not allowed') end\n"
+  -- Only valid Lua identifiers can become aliases. Existing extension access
+  -- through CaveBot.Extensions remains available for trusted local code.
+  for extension in pairs(CaveBot.Extensions) do
+    if type(extension) == "string" and extension:match("^[A-Za-z_][A-Za-z0-9_]*$") then
+      prefix = prefix .. "local " .. extension .. " = CaveBot.Extensions[" .. string.format("%q", extension) .. "]\n"
+    end
+  end
+  local compiler = loadstring or load
+  local fn, compileError = compiler(prefix .. value, "cavebot_function")
+  if not fn then
+    warn("CaveBot function syntax error:\n" .. tostring(compileError))
+    return false
+  end
+  local status, result = pcall(fn)
+  if not status then
+    warn("warn in cavebot function:\n" .. tostring(result))
+    return false
+  end
   return result
 end)
 

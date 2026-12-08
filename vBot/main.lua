@@ -188,12 +188,22 @@ lblInfo= UI.Label("-- [[Open Next BP]] --")
 lblInfo:setColor("blue")
 
 
+local function lbOpenBackpack(item, parent)
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  if gate and gate.isEnabled and gate.isEnabled() then
+    if parent then return gate.dispatch("backpacks", "open_next", 500, g_game.open, item, parent) end
+    return gate.dispatch("backpacks", "open_main", 500, g_game.open, item)
+  end
+  if parent then return g_game.open(item, parent) end
+  return g_game.open(item)
+end
+
 macro(250, 'Open Next Bp', function()
  for i, container in pairs(getContainers()) do 
   if container:getItemsCount() == container:getCapacity() then 
    for _, item in ipairs(container:getItems()) do 
     if item:isContainer() then
-     g_game.open(item, container)
+     lbOpenBackpack(item, container)
      return
     end
    end
@@ -209,7 +219,7 @@ macro(1000, "Abrir Bag Principal", function()
     bp = getContainer(0)
 
     if not bp and bpItem ~= nil then
-        g_game.open(bpItem)
+        lbOpenBackpack(bpItem)
     end
 
 end)
