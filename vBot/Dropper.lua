@@ -117,30 +117,36 @@ edit.CapItems:setItems(config.capItems)
 
 local function properTable(t)
     local r = {}
-  
+    if type(t) ~= "table" then return r end
     for _, entry in pairs(t) do
-      table.insert(r, entry.id)
+      local id = type(entry) == "table" and entry.id or entry
+      if type(id) == "number" and id > 0 and id < math.huge and id % 1 == 0 then
+        r[id] = true
+      end
     end
     return r
 end
 
 macro(200, function()
-    if not config.enabled then return end
-    local tables = {properTable(config.capItems), properTable(config.useItems), properTable(config.trashItems)}
-
-    local containers = getContainers()
-    for i=1,3 do
-        for _, container in pairs(containers) do
-            for __, item in ipairs(container:getItems()) do
-                for ___, userItem in ipairs(tables[i]) do
-                    if item:getId() == userItem then
-                        return i == 1 and freecap() < 150 and dropItem(item) or
-                               i == 2 and use(item) or
-                               i == 3 and dropItem(item)
+    if not config.enabled or not player or (g_game.isOnline and not g_game.isOnline()) then return end
+    local sets = {properTable(config.capItems), properTable(config.useItems), properTable(config.trashItems)}
+    local gate = Lancelloth and Lancelloth.InventoryGate
+    for i = 1, 3 do
+        -- Never treat a capacity-only item as trash when capacity is sufficient.
+        if i ~= 1 or freecap() < 150 then
+            for _, container in pairs(getContainers() or {}) do
+                for _, item in ipairs(container:getItems()) do
+                    if sets[i][item:getId()] then
+                        local action = i == 2 and use or dropItem
+                        if gate and gate.isEnabled and gate.isEnabled() then
+                            gate.dispatch("dropper", i == 2 and "use" or "drop", 300, action, item)
+                        else
+                            action(item)
+                        end
+                        return
                     end
                 end
             end
         end
     end
-
 end)
