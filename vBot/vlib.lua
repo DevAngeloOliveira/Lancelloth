@@ -42,12 +42,25 @@ do
             if not sync() then return false, "offline" end
             return registry.setSharedGap(ms)
         end
-        function API.canAttempt(spell)
+        local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true}
+        function API.canAttempt(spell, source)
             if not sync() then return false, "offline" end
-            return registry.canAttempt(spell, now, mana())
+            local allowed, reason = registry.canAttempt(spell, now, mana())
+            if not allowed then return false, reason end
+            -- Opt-in with a positive shared interval. Never recurse: Recovery
+            -- previews query the registry without a lower-priority source.
+            if deferredSources[source] and registry.getSharedGap and registry.getSharedGap() > 0 then
+                local recovery = Lancelloth.Recovery
+                if recovery and type(recovery.hasEligibleSpell) == "function" then
+                    local ok, pending = pcall(recovery.hasEligibleSpell)
+                    if not ok then return false, "recovery_preview_failed" end
+                    if pending then return false, "recovery_priority" end
+                end
+            end
+            return true
         end
         function API.tryCast(spell, source, targetName)
-            local allowed, reason = API.canAttempt(spell)
+            local allowed, reason = API.canAttempt(spell, source)
             if not allowed then return false, reason end
             local payload = spell
             if targetName ~= nil then
