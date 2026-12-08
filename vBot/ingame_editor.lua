@@ -1120,66 +1120,57 @@ local comboRuntime = {
 local comboIndex = 0
 local comboDelay = 1000
 local nextComboCast = 0
+local comboUpMacro
+local distance = 2 -- distancia
+local distancia = 3
+
+-- Both modes share the attempt interval and cursor. Combo UP already includes
+-- single-target spells, so it owns the rotation while both toggles are on.
+local function runCombo(allowArea)
+  if not g_game.isAttacking() then
+    comboIndex = 0
+    return
+  end
+  if now < nextComboCast then return end
+
+  local cfg = storage[combozPanelName]
+  local spells = type(cfg) == "table" and cfg.spellzTablez
+  if type(spells) ~= "table" or #spells == 0 then return end
+
+  local state = {
+    isAttacking = true,
+    specAmount = 0,
+    minAreaMonsters = distancia,
+    allowArea = allowArea,
+    allowCombo = true,
+  }
+  if allowArea then
+    state.specAmount = comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
+  end
+
+  for offset = 1, #spells do
+    local index = ((comboIndex + offset - 1) % #spells) + 1
+    local entry = comboEngine.selectComboSpell({spells[index]}, state, comboRuntime)
+    if entry then
+      comboIndex = index
+      nextComboCast = now + comboDelay
+      say(entry.spellz)
+      return
+    end
+  end
+end
 
 local Combuz = macro(50, "Combo", function()
-    if not g_game.isAttacking() then
-        comboIndex = 0
-        return
-    end
-
-    if now < nextComboCast then
-        return
-    end
-
-    local spells = storage[combozPanelName].spellzTablez
-
-    if not spells or #spells == 0 then
-        return
-    end
-
-    for i = 1, #spells do
-        comboIndex = (comboIndex % #spells) + 1
-
-        local entry = spells[comboIndex]
-
-        if entry
-            and entry.enabled
-            and entry.originz == "COMBO"
-            and entry.spellz
-            and entry.spellz ~= "" then
-
-            say(entry.spellz)
-
-            nextComboCast = now + comboDelay
-            return
-        end
-    end
+  if comboUpMacro and comboUpMacro:isOn() then return end
+  runCombo(false)
 end, cmbPanel)
-
 
 comboicone = addIcon("Combo", {item=2137, text="Combo"},Combuz)
 
-
-local distance = 2 -- distancia 
-
-local distancia = 3
-upzs = macro(150, "Combo UP",  function()
-  if not g_game.isAttacking() then
-    return
-  end
-  local entries = storage[combozPanelName] and storage[combozPanelName].spellzTablez
-  local specAmount = comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
-  local entry = comboEngine.selectComboSpell(entries, {
-    isAttacking = true,
-    specAmount = specAmount,
-    minAreaMonsters = distancia,
-    allowArea = true,
-    allowCombo = true,
-  }, comboRuntime)
-  if entry then
-    say(entry.spellz)
-  end
+upzs = macro(150, "Combo UP", function()
+  runCombo(true)
 end, cmbPanel)
+comboUpMacro = upzs
 
 upicone = addIcon("UP", {item=2137, text="UP"},upzs)
 
