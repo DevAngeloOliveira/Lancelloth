@@ -58,8 +58,12 @@ function M.validateRule(rule)
   local hasSpell = rule.spell ~= nil
   local hasItem = rule.item ~= nil
 
-  if not hasSpell and not hasItem then
-    return false, "rule must define spell or item"
+  if hasSpell == hasItem then
+    return false, "rule must define exactly one spell or item"
+  end
+
+  if type(rule.enabled) ~= "boolean" then
+    return false, "enabled must be a boolean"
   end
 
   if hasSpell then
@@ -69,8 +73,8 @@ function M.validateRule(rule)
   end
 
   if hasItem then
-    if not M.isFiniteNumber(rule.item) or rule.item <= 0 then
-      return false, "item must be a finite number > 0"
+    if not M.isFiniteNumber(rule.item) or rule.item <= 0 or rule.item % 1 ~= 0 then
+      return false, "item must be a positive integer"
     end
   end
 
@@ -133,7 +137,12 @@ function M.canExecuteSpell(entry, state, runtime)
     return false, "invalid_spell"
   end
 
-  if entry.enabled == false then
+  local valid, detail = M.validateRule(entry)
+  if not valid then
+    return false, "invalid_rule: " .. detail
+  end
+
+  if entry.enabled ~= true then
     return false, "disabled"
   end
 
@@ -170,7 +179,12 @@ function M.canExecuteItem(entry, state, runtime)
     return false, "invalid_item"
   end
 
-  if entry.enabled == false then
+  local valid, detail = M.validateRule(entry)
+  if not valid then
+    return false, "invalid_rule: " .. detail
+  end
+
+  if entry.enabled ~= true then
     return false, "disabled"
   end
 
