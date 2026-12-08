@@ -34,6 +34,8 @@ CaveBot.Extensions.SupplyCheck.setup = function()
     "supplyCheck",
     "#db5a5a",
     function(value)
+      if CaveBot.syncReturnIntent and not CaveBot.syncReturnIntent() then return false end
+      if type(storage.caveBot) ~= "table" then return false end
       local data = string.split(value, ",")
       local round = 0
       rawRound = 0
