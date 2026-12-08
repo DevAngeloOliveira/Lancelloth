@@ -28,3 +28,63 @@
   - `lua tests/recovery_engine_test.lua`
 - Verificações locais em Lua 5.4 (biblioteca liblua via ctypes): bloco de rotação e transcrição funcional dos módulos remotos, com fronteiras do cliente substituídas por fakes. Resultado: cenário de rotação passou; 39 assertions do Recovery passaram. Não foi possível clonar o GitHub neste ambiente (DNS indisponível), portanto a execução integral dos arquivos do checkout remoto não foi realizada.
 - Pendente: execução das suítes no checkout real, sintaxe LuaJIT, validação de UI/OTClient, confirmação de casts, custos e cooldowns reais, arbitragem compartilhada entre Recovery/Fuga e combate, demais achados da auditoria e recursos adicionais. Nenhum benchmark de cliente realizado.
+
+
+## 5. Segunda rodada na main (2026-12-08)
+
+Commits de implementacao: `7796167` (validacao e restauracao de configuracoes), `6591c10` (TargetBot), `cbd7d58` (Cura/Fuga), `a9bb576` (TimeSpell), `3b4d7cc` e `fbcaaed` (perfis legados), `278a623` (vlib), `de90eef` e `379a0ea` (cooldown manual). Testes: `a8ad11b`, `d87988e`, `ce14c94`, `4855b89`. Dois commits externos a esta rodada foram observados (`fb73160`, `335c560`); seus dados foram preservados.
+
+### Execucao local isolada
+
+Ambiente: texlua (LuaTeX 1.18.0), sem OTClient/LuaJIT e sem checkout completo (DNS do GitHub indisponivel no container). Scripts de teste locais conferidos por hash Git contra os arquivos remotos; dependencias executadas a partir de blocos extraidos/transcritos funcionalmente, nao de checkout completo. Supplies module e TargetBot conferidos byte a byte por hash Git.
+
+| Comando | Resultado |
+|---|---|
+| `texlua tests/combo_rotation_test.lua` | PASS: rotacao, gate, UP, area e fallback |
+| `texlua tests/recovery_engine_test.lua` | PASS: 51 assertions |
+| `texlua tests/runtime_guards_test.lua` | PASS: 16 assertions |
+| `texlua tests/legacy_guards_test.lua` | PASS: 39 assertions |
+| `texluac -p targetbot/target.lua` | PASS, blob 64c806fbb4adc3f040f45db160b7498b9f7d5fee |
+
+106 assertions contabilizadas, alem do cenario de Combo. Nao equivalem a teste in-game, compilacao integral ou confirmacao de funcionamento de todos os modulos. Reexecutar os quatro scripts com Lua 5.1/LuaJIT no checkout real e depois testar em OTClient autorizado.
+
+### Rastreabilidade da auditoria original (A01-A30)
+
+Status refere-se a inspecao estatica, nunca aceite de runtime.
+
+| ID | Estado / evidencia |
+|---|---|
+| A01 | UI percentual ja presente no HEAD inicial da iteracao, teste de limiares no motor. |
+| A02 | Parcial: edicao de magias/Combo ja preserva identidade; editor de itens e regressao visual pendentes. |
+| A03 | Referencia incorreta ausente nos trechos auditados do HEAD inicial. |
+| A04 | Parcial: Cura/Fuga compartilham executores; cooldown manual; arbitro global pendente. |
+| A05 | Executor de itens de Fuga existente, integrado ao executor compartilhado. |
+| A06 | Pendente: lifecycle de buffs e callbacks reais. |
+| A07 | Leitura de conta ausente no HEAD inspecionado; nao reintroduzir. |
+| A08 | Parcial: snapshot usa vBot.isUsing; loot/acoes manuais ainda requerem teste integrado. |
+| A09 | Save heal ja corrigido no HEAD inicial; indices normalizados nesta rodada. |
+| A10 | Parcial: igualdade do custo aceita; standby rearmado em mudanca de perfil/toggle, eventos de inventario e cooldown pendentes. |
+| A11 | Parcial: estilos de cura renomeados no HEAD inicial; auditoria completa de estilos pendente. |
+| A12 | Combo e UP compartilham round robin e limite de tentativa; confirmar exhaust real. |
+| A13 | Parcial: validacoes de tipo/grupo, API opcional, cooldown manual; associacao confiavel dos eventos custom e confirmacao pendentes. |
+| A14 | Janela de dano corrigida; teste de expirar amostras e denominador zero. |
+| A15 | Pendente: cura de aliados e invalidacao de cache. |
+| A16 | Parcial: saves protegidos e TimeSpell valida esquema; esquema profundo Heal/Attack e falhas de filesystem pendentes. |
+| A17 | Parcial: schema na abertura/restauracao Supplies; pares nao numericos legados ainda requerem migracao/testes. |
+| A18 | Parcial: correcoes iniciais no bootstrap/Combo; validar tipos e VFS real. |
+| A19 | Parcial: animacao inicial ja simplificada; medicao das macros ativas e callbacks restante pendente. |
+| A20 | Filtra nao-monstros antes de findPath, preserva heuristica de alcance; benchmark pendente. |
+| A21 | Pendente: regex, desempates e efeitos colaterais de prioridade. |
+| A22 | Pendente: timeout/retry e navegacao real. |
+| A23 | Pendente: importacao segura de scripts locais. |
+| A24 | Parcial: TimeSpell nao persiste timestamps ativos e valida entrada; confirmacao de cast e HUD incremental pendentes. |
+| A25 | Fora da expansao: nao ampliar comportamento de Bug Map nao documentado. |
+| A26 | Pendente: coordenacao do inventario. |
+| A27 | BotServer permanece inativo; nenhuma rede nova. |
+| A28 | Pendente: falhas parciais de backup/rename no filesystem real. |
+| A29 | Pendente: validacao de UI, cancelamento, fila e runtime de loot. |
+| A30 | Pendente: lifecycle de flags Cave e troca de personagem. |
+
+### Gates restantes do Prompt Master
+
+Perfis completos por personagem/contexto, camadas compostas, Spell Registry/Combo Tester, buffs, cura de aliados, coordenacao global, navegacao e inventario avancados, analytics e integracoes externas ainda nao concluidos. Necessarios checkout integral, ambiente LuaJIT e cliente autorizado para validar contratos, UI, eventos, cooldowns e performance. Nao declarar GOAL concluido antes de satisfazer os criterios de aceite. Nenhum OTUI ou arquivo de perfil alterado por esta iteracao.
