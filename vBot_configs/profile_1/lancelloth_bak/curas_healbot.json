@@ -5,18 +5,18 @@
   "itemTable": [
     {
       "item": 11862,
-      "value": 30,
+      "origin": "HP",
       "sign": "<",
       "index": 1,
-      "origin": "HP",
+      "value": 30,
       "enabled": true
     },
     {
       "item": 11862,
-      "value": 30,
+      "origin": "MP",
       "sign": "<",
       "index": 2,
-      "origin": "MP",
+      "value": 30,
       "enabled": true
     }
   ],
