@@ -21,7 +21,8 @@ local function nonnegative(value)
 end
 
 local function validPosition(p)
-  return p and type(p.x) == "number" and type(p.y) == "number" and type(p.z) == "number"
+  return (type(p) == "table" or type(p) == "userdata")
+    and type(p.x) == "number" and type(p.y) == "number" and type(p.z) == "number"
 end
 
 -- Discard stale work on profile switches, disable and logout. Do not close
@@ -203,10 +204,10 @@ TargetBot.Looting.process = function(targets, dangerLevel)
     return true
   end
 
-  g_game.open(container)
-  waitTill = now + math.min(g_game.getPing(),100)
   waitingForContainer = container:getId()
   waitingUntil = now + 2000
+  waitTill = now + math.min(g_game.getPing(),100)
+  g_game.open(container)
 
   return true
 end
@@ -288,10 +289,10 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
   if nextContainer then
     nextContainer.lootTries = (nextContainer.lootTries or 0) + 1
     if nextContainer.lootTries < 2 then -- max 0.6s to open it
-      g_game.open(nextContainer, container)
-      waitTill = now + 300 -- give it 0.3s to open
       waitingForContainer = nextContainer:getId()
       waitingUntil = now + 2000
+      waitTill = now + 300 -- give it 0.3s to open
+      g_game.open(nextContainer, container)
       return
     end
   end
