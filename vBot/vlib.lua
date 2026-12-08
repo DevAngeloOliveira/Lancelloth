@@ -9,6 +9,79 @@ vBot.isUsingPotion = false
 vBot.isUsing = false
 vBot.customCooldowns = {}
 
+-- Optional spell coordination. Missing module keeps the original client flow.
+do
+    local ok, mod = pcall(dofile, "/vBot/spell_registry.lua")
+    if ok and type(mod) == "table" and type(mod.new) == "function" then
+        Lancelloth = Lancelloth or {}
+        local registry = mod.new(storage)
+        local API = {}
+        local function sync()
+            if not player or (g_game.isOnline and not g_game.isOnline()) then
+                registry.sync(nil, now)
+                return false
+            end
+            local character = player:getName()
+            local world
+            if type(g_game.getWorldName) == "function" then
+                local success, value = pcall(g_game.getWorldName)
+                if success and type(value) == "string" and value:match("%S") then world = value end
+            end
+            if type(character) ~= "string" then return false end
+            return registry.sync(tostring(world or "")..":"..character, now, world, character)
+        end
+        function API.configure(spell, metadata)
+            if not sync() then return false, "offline" end
+            return registry.configure(spell, metadata)
+        end
+        function API.get(spell)
+            if not sync() then return nil, "offline" end
+            return registry.get(spell)
+        end
+        function API.setSharedGap(ms)
+            if not sync() then return false, "offline" end
+            return registry.setSharedGap(ms)
+        end
+        function API.canAttempt(spell)
+            if not sync() then return false, "offline" end
+            return registry.canAttempt(spell, now, mana())
+        end
+        function API.tryCast(spell, source)
+            local allowed, reason = API.canAttempt(spell)
+            if not allowed then return false, reason end
+            local sent, result = pcall(say, spell)
+            local dispatched = sent and result ~= false
+            registry.record(spell, now, source, dispatched)
+            if not dispatched then return false, "dispatch_failed" end
+            return true
+        end
+        function API.stats()
+            sync()
+            return registry.stats()
+        end
+        function API.plan(entries, options)
+            if not sync() then return nil, "offline" end
+            local metadata = {}
+            if type(entries) ~= "table" then return nil, "invalid entries" end
+            for _, entry in ipairs(entries) do
+                if type(entry) == "table" and type(entry.spellz) == "string" then
+                    local key = entry.spellz:match("^%s*(.-)%s*$"):lower()
+                    local meta, err = registry.get(entry.spellz)
+                    if not meta and err ~= "world and character required" then return nil, err end
+                    metadata[key] = meta or {}
+                end
+            end
+            return mod.plan(entries, options, metadata)
+        end
+        Lancelloth.Spells = API
+        onTalk(function(name, level, mode, text)
+            if player and name == player:getName() and type(text) == "string" and sync() then
+                registry.observeEcho(text, now)
+            end
+        end)
+    end
+end
+
 function logInfo(text)
     local timestamp = os.date("%H:%M:%S")
     text = tostring(text)
