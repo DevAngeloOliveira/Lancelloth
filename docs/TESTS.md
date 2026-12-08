@@ -133,3 +133,24 @@ Baseline remoto: `efdddbe4d3a94f9ba74745113f5e2cbd19457fd2`, apos novo push do u
 - A12/A13 parcial: gate opcional compartilhado e metadados manuais, simulacao offline. Faltam prioridade global efetiva, confirmacao confiavel de cast/exhaust, range/target validado e correlacao robusta de eventos. Echo observado nao e sucesso. Nao houve teste de dano ou benchmark real.
 - A24 parcial: TimeSpell continua com tempos de sessao e persistencia protegida da rodada anterior; monitoramento confirmado e recast por status especifico ainda pendentes.
 - GUI de catalogo/Combo Tester, perfis compostos/contextuais, inventario, friend healer, analytics completo, integracoes externas, demais gates do Prompt Master permanecem pendentes. Nenhum OTUI ou perfil pessoal alterado pelo agente.
+
+
+## 9. Quinta rodada — cura de aliados, inventario e metricas
+
+Baseline remoto: `bbe8485467e7362ac544417745df9dd1473a8ce6`. Comparacao com `761e50d`: apenas backup local de cura alterado pelo usuario, preservado. A integracao GitHub apresentou dois timeouts no inicio e voltou a responder. DNS do git direto permaneceu indisponivel.
+
+- `acbae6e`, `f8ab481`, `8c96eb7`: motores independentes de selecao de aliado, reserva cooperativa de inventario e metricas observadas.
+- `662d1cd`, `37794aa`: classificacao atual de amigos/inimigos sem cache permanente, formula base de magia com alvo opcional e integracao do seletor ao painel Curar Amigos existente. Verifica HP, piso, distancia, visibilidade, mana e switches. Item autorizado pode ser selecionado quando a magia nao for elegivel, nao apos um despacho de resultado desconhecido. Nao ha teste in-game do adaptador hp.lua, da formula de magia com alvo, nem regressao PvP completa.
+- `6608037`, `82c8571`: API opcional de reserva de inventario e coleta de XP, sem inicializacao automatica de hunt nem interceptacao dos produtores legados.
+- `659e7d9`: `texlua tests/round5_test.lua` PASS 61 assertions; `699fc28`: `texlua tests/auxiliary_runtime_test.lua` PASS 28 assertions. Executados localmente em arquivos completos cujos hashes Git coincidem com os blobs remotos:
+  - ally_recovery.lua `7716d5acbdf76d5fc57d7a176bd380b802add015`
+  - inventory_gate.lua `496cefb7f8305b7d1f2ef8445be40d32d9da3e55`
+  - hunt_metrics.lua `ea9c6bb7a3595f55290256726a77679535642f15`
+  - auxiliary_runtime.lua `49c2e410a302983d516fbf85d28bf62bd4b54833`
+  - round5_test.lua `e8d13fe317ac4dc103f9da7d5b909791d45039ed`
+  - auxiliary_runtime_test.lua `c89067d933bf8e9e3a43cd6bc39405a7b03ae7a9`.
+- `texluac -p` PASS nos seis arquivos acima. Testes dos adaptadores isolam as fronteiras do cliente; nao produzem telemetria real. `hp.lua` e `vBot/vlib.lua` integrais nao compilados localmente nesta rodada.
+
+### Delta de aceite
+
+A15 parcial: seletor integrado, consulta atual de amizade e fallback autorizado; falta validar a API de visibilidade e magia com alvo no OTClient, catalogo de aliados independente por personagem e regressao de classificacao PvP. A26 parcial: reserva cooperativa com timeout/token, sem integracao de loot, equip, reopen ou demais produtores. Analytics parcial: coleta de XP opt-in e API de observacoes; kills/loot/consumo ainda sem fontes automaticas verificadas, sem dashboard ou estimativa de lucro total. A03/A13: alvo opcional registra tentativa de formula base, nao confirma cura. Pendentes tambem GUI Combo Tester, arbitro de prioridades, camadas de perfis, navegacao avancada e integracoes seletivas. Nenhum OTUI ou perfil pessoal alterado pelo agente. Validar a nova rodada no cliente antes de ampliar os consumidores.
