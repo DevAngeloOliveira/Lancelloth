@@ -23,6 +23,21 @@ end
 -- main loop, controlled by config
 local actionRetries = 0
 local prevActionResult = true
+local retryOwner
+local retryLimits = {}
+
+-- Optional per-action guard. Existing routes keep their current retry policy.
+-- Limits are session-local; zero removes the override.
+CaveBot.setRetryLimit = function(actionName, limit)
+  if type(actionName) ~= "string" or not CaveBot.Actions[actionName]
+      or type(limit) ~= "number" or limit < 0 or limit == math.huge
+      or limit ~= math.floor(limit) then
+    return false, "invalid action or retry limit"
+  end
+  retryLimits[actionName] = limit > 0 and limit or nil
+  return true
+end
+
 cavebotMacro = macro(20, function()
   if TargetBot and TargetBot.isActive() and not TargetBot.isCaveBotActionAllowed() then
     CaveBot.resetWalking()
@@ -39,6 +54,11 @@ cavebotMacro = macro(20, function()
   if not currentAction then
     currentAction = ui.list:getFirstChild()
   end
+  if not currentAction then return end
+  if retryOwner ~= currentAction then
+    actionRetries = 0
+    retryOwner = currentAction
+  end
   local action = CaveBot.Actions[currentAction.action]  
   local value = currentAction.value
   local retry = false
@@ -50,31 +70,50 @@ cavebotMacro = macro(20, function()
     if status then
       if result == "retry" then
         actionRetries = actionRetries + 1
+        local limit = retryLimits[currentAction.action]
+        if limit and actionRetries > limit then
+          actionRetries, retryOwner, prevActionResult = 0, nil, false
+          warn("CaveBot: retry limit reached for " .. tostring(currentAction.action) .. "; paused.")
+          CaveBot.setOff()
+          return
+        end
         retry = true
       elseif type(result) == 'boolean' then
         actionRetries = 0
         prevActionResult = result
       else
+        actionRetries, prevActionResult = 0, false
         warn("Invalid return from cavebot action (" .. currentAction.action .. "), should be \"retry\", false or true, is: " .. tostring(result))
       end
     else
-      warn("warn while executing cavebot action (" .. currentAction.action .. "):\n" .. result)
+      actionRetries, prevActionResult = 0, false
+      warn("warn while executing cavebot action (" .. currentAction.action .. "):\n" .. tostring(result))
     end    
   else
-    warn("Invalid cavebot action: " .. currentAction.action)
+    actionRetries, prevActionResult = 0, false
+    warn("Invalid cavebot action: " .. tostring(currentAction.action))
   end
   
   if retry then
     return
   end
   
-  if currentAction ~= ui.list:getFocusedChild() then
+  local focused = ui.list:getFocusedChild()
+  if focused and currentAction ~= focused then
     -- focused child can change durring action, get it again and reset state
     currentAction = ui.list:getFocusedChild() or ui.list:getFirstChild()
     actionRetries = 0
     prevActionResult = true
   end
-  local nextAction = ui.list:getChildIndex(currentAction) + 1
+  retryOwner = nil
+  actions = ui.list:getChildCount()
+  if actions == 0 then return end
+  local currentIndex = ui.list:getChildIndex(currentAction)
+  if not currentIndex or currentIndex < 1 then
+    ui.list:focusChild(ui.list:getFirstChild())
+    return
+  end
+  local nextAction = currentIndex + 1
   if nextAction > actions then
     nextAction = 1
   end
@@ -163,7 +202,11 @@ config = Config.setup("cavebot_configs", configWidget, "cfg", function(name, ena
 
   local currentActionIndex = ui.list:getChildIndex(ui.list:getFocusedChild())
   ui.list:destroyChildren()
-  if not data then return cavebotMacro.setOff() end
+  if not data then
+    actionRetries, retryOwner, prevActionResult = 0, nil, true
+    CaveBot.resetWalking()
+    return cavebotMacro.setOff()
+  end
   
   local cavebotConfig = nil
   for k,v in ipairs(data) do
@@ -198,7 +241,7 @@ config = Config.setup("cavebot_configs", configWidget, "cfg", function(name, ena
 
   CaveBot.Config.onConfigChange(name, enabled, cavebotConfig)
   
-  actionRetries = 0
+  actionRetries, retryOwner = 0, nil
   CaveBot.resetWalking()
   prevActionResult = true
   cavebotMacro.setOn(enabled)
