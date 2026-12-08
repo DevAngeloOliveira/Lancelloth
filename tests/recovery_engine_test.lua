@@ -29,4 +29,28 @@ eq(engine.selectNextAction({item},state,{hasItem=function() return true end}),it
 item.item=123.5;eq(engine.selectNextAction({item},state,{}),nil)
 item.item=123;state.isUsing=true;eq(engine.selectNextAction({item},state,{}),nil)
 eq(#engine.applyMysticPreset(rules),2)
+-- Configured cooldown is a local attempt gate, not a server confirmation.
+local tracker=engine.newAttemptTracker()
+local kai={spell="Mystic Kai",cooldownMs=800}
+local same={spell=" mystic KAI ",cooldownMs=0}
+local potion={item=123,cooldownMs=500}
+eq(tracker:sync("world:character",100),true)
+eq(tracker:isCoolingDown(kai,100),false)
+tracker:record(kai,100)
+eq(tracker:isCoolingDown(kai,899),true)
+eq(tracker:isCoolingDown(kai,900),false)
+eq(tracker:isCoolingDown(same,500),true)
+eq(tracker:isCoolingDown(potion,500),false)
+tracker:record(potion,500)
+eq(tracker:isCoolingDown(potion,999),true)
+eq(tracker:isCoolingDown(potion,1000),false)
+tracker:sync("world:other",600)
+eq(tracker:isCoolingDown(kai,600),false)
+tracker:record(kai,600)
+tracker:sync("world:other",50)
+eq(tracker:isCoolingDown(kai,50),false)
+tracker:record(kai,50)
+tracker:reset()
+eq(tracker:isCoolingDown(kai,60),false)
+eq(tracker:sync("world:character",0/0),false)
 print('PASS: '..checks..' recovery engine assertions')

@@ -100,12 +100,17 @@ local suppliesFile = "/bot/" .. configName .. "/vBot_configs/profile_".. profile
 -- vBotConfigSave nao existiam). O arquivo fica como esta e nao e gravado
 -- nesta sessao (openError, como o supply na F4); a configuracao comeca
 -- vazia, como sem arquivo. Restaurar pela janela fica com a A16 (F2).
+local function lbValidBotConfig(value)
+  return type(value) == "table"
+end
+
 local function lbLerConfig(path, key)
   if not g_resources.fileExists(path) then return {} end
   local status, result = pcall(function()
     return json.decode(g_resources.readFileContents(path))
   end)
-  if status then return result end
+  if status and lbValidBotConfig(result) then return result end
+  if status then result = "configuracao deve ser uma tabela" end
   Lancelloth.openError[key] = { state = "invalido", err = tostring(result), path = path }
   pcall(onError, "Erro ao ler " .. path .. ". Nada sera gravado nele nesta sessao; o arquivo foi mantido. Detalhes: " .. tostring(result))
   return {}
@@ -122,8 +127,19 @@ AttackBotConfig = lbLerConfig(attackBotFile, "atk")
 -- A janela abre com "Erro ao abrir" e, se o .bak for valido, "Restaurar
 -- backup" (com confirmacao). Sem os modulos, segue o caminho do original.
 local function lbDecode(s) return json.decode(s) end
+-- Aceita a estrutura legada plana que supplies.lua converte. O perfil
+-- selecionado de uma estrutura nova precisa existir, ou o painel falha.
+local function lbValidSupplyConfig(v)
+  if type(v) ~= "table" then return false end
+  if v.supplies == nil then return next(v) == nil end
+  local p = v.supplies
+  if type(p) ~= "table" then return false end
+  if p.item1 ~= nil then return type(p.item1) == "number" end
+  if type(p.currentProfile) ~= "string" or type(p[p.currentProfile]) ~= "table" then return false end
+  return lbSupplies ~= nil and lbSupplies.isValidConfig(v)
+end
 if lbStore then
-  local r = lbStore:inspect(suppliesFile, { decode = lbDecode })
+  local r = lbStore:inspect(suppliesFile, { decode = lbDecode, isValid = lbValidSupplyConfig })
   if r.state == "ok" then
     SuppliesConfig = r.value
   elseif r.state ~= "ausente" then
@@ -152,7 +168,7 @@ function vBotConfigSave(file)
   --- supply
   local configFile 
   local configTable
-  if not file then return end
+  if type(file) ~= "string" then return false, "configuracao desconhecida" end
   file = file:lower()
   if file == "heal" then
       configFile = healBotFile
@@ -186,6 +202,7 @@ function vBotConfigSave(file)
     end
   end
 
+  if type(configTable) ~= "table" then return false, "configuracao invalida", { altered = false } end
   local status, result = pcall(function()
     return json.encode(configTable, 2) 
   end)
@@ -220,7 +237,7 @@ function vBotConfigSave(file)
     return ok, err, info
   end
 
-  g_resources.writeFileContents(configFile, result)
+  return false, "persistencia protegida indisponivel", { altered = false, unavailable = true }
 end
 
 -- Lancelloth F4: troca o arquivo que nao abriu pela copia .bak conferida.
@@ -232,7 +249,8 @@ function Lancelloth.restoreConfig(file, confirmed)
   local oe = Lancelloth.openError[file]
   if not oe or not lbStore then return nil, "nada a restaurar", { altered = false } end
   if oe.restored then return nil, "ja restaurado; recarregue o bot", { altered = false } end
-  local ok, err, info = lbStore:restoreBackup(oe.path, { confirmed = confirmed, decode = lbDecode })
+  local validator = file == "supply" and lbValidSupplyConfig or lbValidBotConfig
+  local ok, err, info = lbStore:restoreBackup(oe.path, { confirmed = confirmed, decode = lbDecode, isValid = validator })
   if ok then oe.restored, oe.restoredAt = true, os.date("%H:%M") end
   return ok, err, info
 end

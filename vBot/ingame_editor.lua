@@ -1702,22 +1702,45 @@ local MainPanel = windowUI.MainPanel;
 local editActiveTime = nil;
 local editTotalTime = nil;
 
-if g_resources.fileExists(timeSpellFile) then
-    local status, result = pcall(function() 
-      return json.decode(g_resources.readFileContents(timeSpellFile)) 
-    end)
-    if not status then
-      return onError("Erro carregando arquivo (" .. timeSpellFile .. "). Para consertar o problema, exclua TimeSpell.json. Detalhes: " .. result)
+-- Validate before exposing a file to the HUD. Invalid files remain untouched.
+local timeSpellOpenError = false
+local function tsFinite(n)
+    return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+local function tsValidConfig(cfg)
+    if type(cfg) ~= "table" then return false end
+    if cfg.enabled ~= nil and type(cfg.enabled) ~= "boolean" then return false end
+    if cfg.spells == nil then return true end
+    if type(cfg.spells) ~= "table" then return false end
+    for key, entry in pairs(cfg.spells) do
+        if type(key) ~= "string" or type(entry) ~= "table"
+            or type(entry.spell) ~= "string" or entry.spell ~= key
+            or entry.spell:match("%S") == nil
+            or type(entry.onScreen) ~= "string"
+            or type(entry.enabled) ~= "boolean"
+            or not tsFinite(entry.activeTime) or entry.activeTime < 0
+            or not tsFinite(entry.totalTime) or entry.totalTime < 0
+            or not tsFinite(entry.x) or not tsFinite(entry.y) then
+            return false
+        end
     end
-    TimeSpellConfig = result
-    if (type(TimeSpellConfig.spells) ~= 'table') then
-        TimeSpellConfig.spells = {};
-    end
+    return true
+end
 
-    for i, object in pairs(TimeSpellConfig.spells) do
-        if (object.totalCd - now > object.totalTime) then
-            TimeSpellConfig.spells[i].totalCd = 0;
-            TimeSpellConfig.spells[i].activeCd = 0;
+if g_resources.fileExists(timeSpellFile) then
+    local status, result = pcall(function()
+      return json.decode(g_resources.readFileContents(timeSpellFile))
+    end)
+    if not status or not tsValidConfig(result) then
+        timeSpellOpenError = true
+        warn("TimeSpell: configuracao invalida. Arquivo preservado; nenhuma gravacao nesta sessao.")
+    else
+        TimeSpellConfig = result
+        TimeSpellConfig.spells = TimeSpellConfig.spells or {}
+        -- Monotonic timestamps belong only to the current session.
+        for _, object in pairs(TimeSpellConfig.spells) do
+            object.totalCd = 0
+            object.activeCd = 0
         end
     end
 end
@@ -1750,8 +1773,13 @@ local function cloneTimeSpellConfigForSave(cfg)
 end
 
 function timeSpellConfigSave()
+    if timeSpellOpenError then
+        warn("TimeSpell: arquivo original protegido; corrija ou restaure antes de recarregar.")
+        return false, "arquivo nao abriu"
+    end
     local configFile =  timeSpellFile;
     local payload = cloneTimeSpellConfigForSave(TimeSpellConfig);
+    if not tsValidConfig(payload) then return false, "configuracao invalida" end
 
     local status, result = pcall(function() 
         return json.encode(payload, 2) 
@@ -1772,13 +1800,14 @@ function timeSpellConfigSave()
             return store:save(timeSpellFile, result, {
                 isValid = function(old)
                     local s, v = pcall(json.decode, old);
-                    return s and type(v) == "table";
+                    return s and tsValidConfig(v);
                 end
             });
         end
     end
 
-    g_resources.writeFileContents(timeSpellFile, result);
+    warn("TimeSpell: persistencia protegida indisponivel; arquivo preservado.")
+    return false, "persistencia protegida indisponivel";
 end
 
 ui.title:setOn(TimeSpellConfig.enabled);
@@ -1923,15 +1952,15 @@ MainPanel.addSpell.onClick = function(widget)
     local posX = tonumber(MainPanel.posX:getText()) or 0;
     local posY = tonumber(MainPanel.posY:getText()) or 39;
 
-    if (not totalTime) then
-        return warn('TimeSpell: Digite um cooldown valido.');
+    if not tsFinite(totalTime) or totalTime < 0 or not tsFinite(activeTime) or activeTime < 0 then
+        return warn('TimeSpell: Digite tempos finitos e nao negativos.');
     end
 
-    if (not posX) then
+    if not tsFinite(posX) then
         return warn('TimeSpell: Digite uma posicao X valida.');
     end
 
-    if (not posY) then
+    if not tsFinite(posY) then
         return warn('TimeSpell: Digite uma posicao Y valida.');
     end
 
@@ -1958,6 +1987,9 @@ MainPanel.addSpell.onClick = function(widget)
 
     -- A02/N03: gravando uma edicao, a regra antiga sai so agora (e o texto
     -- dela na tela, que o macro recria); o enabled dela e mantido
+    if TimeSpellConfig.spells[spellName] and tsEditando ~= spellName then
+        return warn("TimeSpell: magia ja cadastrada; edite a regra existente.")
+    end
     local enabledAntes = true;
     local antiga = tsEditando and TimeSpellConfig.spells[tsEditando];
     tsEditando = nil;

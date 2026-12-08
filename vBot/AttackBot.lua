@@ -585,9 +585,13 @@ if not AttackBotConfig[panelName] or not AttackBotConfig[panelName][1] or #Attac
   }
 end
   
-if not AttackBotConfig.currentBotProfile or AttackBotConfig.currentBotProfile == 0 or AttackBotConfig.currentBotProfile > 5 then 
-  AttackBotConfig.currentBotProfile = 1
+local function normalizeProfile(n)
+  if type(n) ~= "number" and type(n) ~= "string" then return nil end
+  n = tonumber(n)
+  if not n or n ~= math.floor(n) or n < 1 or n > 5 then return nil end
+  return n
 end
+AttackBotConfig.currentBotProfile = normalizeProfile(AttackBotConfig.currentBotProfile) or 1
 
 -- create panel UI
 ui = UI.createWidget("AttackBotBotPanel")
@@ -1035,8 +1039,9 @@ end
     end
   
     AttackBot.setActiveProfile = function(n)
-      if not n or not tonumber(n) or n < 1 or n > 5 then
-        return error("[AttackBot] wrong profile parameter! should be 1 to 5 is " .. n)
+      n = normalizeProfile(n)
+      if not n then
+        return error("[AttackBot] wrong profile parameter: expected integer 1 to 5")
       else
         AttackBotConfig.currentBotProfile = n
         profileChange()

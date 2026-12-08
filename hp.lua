@@ -530,9 +530,12 @@ local function getRecoveryState()
   }
 end
 
+local lbRecoveryAttempts = recoveryEngine.newAttemptTracker()
 local recoverySpellRuntime = {
   isSpellOnCooldown = function(entry)
-    return modules and modules.game_cooldown and modules.game_cooldown.isGroupCooldownIconActive(2) or false
+    if lbRecoveryAttempts:isCoolingDown(entry, now) then return true end
+    local cd = modules and modules.game_cooldown
+    return cd and cd.isGroupCooldownIconActive and cd.isGroupCooldownIconActive(2) or false
   end,
   canCast = function(spell, entry)
     if canCast then
@@ -543,12 +546,16 @@ local recoverySpellRuntime = {
 }
 
 local recoveryItemRuntime = {
+  isItemOnCooldown = function(entry)
+    return lbRecoveryAttempts:isCoolingDown(entry, now)
+  end,
   hasItem = function(itemId)
     return findItem(itemId) ~= nil
   end,
 }
 
 local lbRecoveryPanels = {}
+local lbRecoveryControllers = {}
 
 -- estado de uma lista; nil sem os modulos (a lista segue como no original)
 local function lbCurasPanel(name)
@@ -1045,41 +1052,15 @@ if rootWidget then
   }
 end
 
--- spells
-macro(100, function()
-  if lbBlocked() then return end
-  if not storage[healPanelName].enabled or modules.game_cooldown.isGroupCooldownIconActive(2) or #storage[healPanelName].spellTable == 0 then return end
+-- Keep each panel's own validation and switches; execution is shared below.
+lbRecoveryControllers[healPanelName] = {
+  blocked = lbBlocked,
+  changed = function()
+    lbCurasCall(lbCuras, "changed")
+    lbRefreshFooter()
+  end,
+}
 
-  local selected = recoveryEngine.selectNextAction(
-    storage[healPanelName].spellTable,
-    getRecoveryState(),
-    recoverySpellRuntime,
-    { sortByPriority = true }
-  )
-  if selected then
-    say(selected.spell)
-  end
-end)
-
--- items
-macro(500, function()
-  if TargetBot.isOff() then storage.lootStatus = "" end
-  if lbBlocked() then return end
-  if not storage[healPanelName].potenabled or #storage[healPanelName].itemTable == 0 then return end
-
-  if storage.lootStatus:len() > 0 then
-    delay(500)
-  end
-  local selected = recoveryEngine.selectNextAction(
-    storage[healPanelName].itemTable,
-    getRecoveryState(),
-    recoveryItemRuntime,
-    { sortByPriority = true }
-  )
-  if selected then
-    useWith(selected.item, player)
-  end
-end)
 end
 curars(hpPanel)
 
@@ -1825,43 +1806,54 @@ end
   }
 end
 
--- spells
-macro(100, function()
-  if lbBlocked() then return end
-  if not storage[healPanelName2].enabled or modules.game_cooldown.isGroupCooldownIconActive(2) or #storage[healPanelName2].spellTable == 0 then return end
+-- Keep each panel's own validation and switches; execution is shared below.
+lbRecoveryControllers[healPanelName2] = {
+  blocked = lbBlocked,
+  changed = function()
+    lbCurasCall(lbCuras, "changed")
+    lbRefreshFooter()
+  end,
+}
 
-  local selected = recoveryEngine.selectNextAction(
-    storage[healPanelName2].spellTable,
-    getRecoveryState(),
-    recoverySpellRuntime,
-    { sortByPriority = true }
-  )
-  if selected then
-    say(selected.spell)
-  end
-end)
-
--- items
-macro(500, function()
-  if TargetBot and TargetBot.isOff and TargetBot.isOff() then storage.lootStatus = "" end
-  if lbBlocked() then return end
-  if not storage[healPanelName2].enabled or #storage[healPanelName2].itemTable == 0 then return end
-
-  if storage.lootStatus and storage.lootStatus:len() > 0 then
-    delay(500)
-  end
-  local selected = recoveryEngine.selectNextAction(
-    storage[healPanelName2].itemTable,
-    getRecoveryState(),
-    recoveryItemRuntime,
-    { sortByPriority = true }
-  )
-  if selected then
-    useWith(selected.item, player)
-  end
-end)
 end
 curars2(hpPanel)
+
+-- Recovery and Fuga share one executor per resource. Preserve the original
+-- 100/500ms evaluation cadence; one attempted action per resource per tick.
+local function lbRunRecovery(kind)
+  if not player or (g_game.isOnline and not g_game.isOnline()) then
+    lbRecoveryAttempts:reset()
+    return
+  end
+  local session = tostring(player:getName())
+  if g_game.getWorldName then session = tostring(g_game.getWorldName()) .. ":" .. session end
+  if not lbRecoveryAttempts:sync(session, now) then return end
+  local spell = kind == "spell"
+  local state
+  local listKey = spell and "spellTable" or "itemTable"
+  local runtime = spell and recoverySpellRuntime or recoveryItemRuntime
+  -- Fuga is explicitly enabled by the user and takes precedence over Cura.
+  for _, key in ipairs({"healbot2", "healbot"}) do
+    local controller = lbRecoveryControllers[key]
+    local cfg = storage[key]
+    if controller and not controller.blocked() and type(cfg) == "table" then
+      local enabled = cfg.enabled
+      if not spell and key == "healbot" then enabled = cfg.potenabled end
+      if enabled == true and type(cfg[listKey]) == "table" and #cfg[listKey] > 0 then
+        state = state or getRecoveryState()
+        local selected = recoveryEngine.selectNextAction(cfg[listKey], state, runtime, {sortByPriority = true})
+        if selected then
+          lbRecoveryAttempts:record(selected, now)
+          if spell then say(selected.spell) else useWith(selected.item, player) end
+          return
+        end
+      end
+    end
+  end
+end
+
+macro(100, function() lbRunRecovery("spell") end)
+macro(500, function() lbRunRecovery("item") end)
 
 Lancelloth = Lancelloth or {}
 Lancelloth.Recovery = {
@@ -1872,7 +1864,8 @@ Lancelloth.Recovery = {
     end
     local key = panelOrTable or "healbot"
     local cfg = storage and storage[key]
-    if not cfg or type(cfg.spellTable) ~= "table" then
+    local controller = lbRecoveryControllers[key]
+    if not controller or controller.blocked() or type(cfg) ~= "table" or type(cfg.spellTable) ~= "table" then
       return nil
     end
     local res = recoveryEngine.applyMysticPreset(cfg.spellTable)
@@ -1880,41 +1873,70 @@ Lancelloth.Recovery = {
     if p and p.refreshSpells then
       pcall(p.refreshSpells)
     end
+    controller.changed()
     return res
   end,
   isEnabled = function(panelName)
     local key = panelName or "healbot"
     local cfg = storage and storage[key]
-    return cfg ~= nil and cfg.enabled == true
+    local controller = lbRecoveryControllers[key]
+    return controller ~= nil and not controller.blocked() and type(cfg) == "table" and cfg.enabled == true
   end,
   enable = function(panelName)
     local key = panelName or "healbot"
     local cfg = storage and storage[key]
-    if cfg then
-      cfg.enabled = true
-    end
+    local controller = lbRecoveryControllers[key]
+    if not controller or controller.blocked() or type(cfg) ~= "table" then return false end
+    cfg.enabled = true
     local p = lbRecoveryPanels[key]
     if p and p.titleWidget then
       pcall(function() p.titleWidget:setOn(true) end)
     end
+    controller.changed()
     return true
   end,
   disable = function(panelName)
     local key = panelName or "healbot"
     local cfg = storage and storage[key]
-    if cfg then
-      cfg.enabled = false
-    end
+    local controller = lbRecoveryControllers[key]
+    if not controller or controller.blocked() or type(cfg) ~= "table" then return false end
+    cfg.enabled = false
     local p = lbRecoveryPanels[key]
     if p and p.titleWidget then
       pcall(function() p.titleWidget:setOn(false) end)
     end
+    controller.changed()
+    return true
+  end,
+  -- Configure only known, user-supplied values; nil preserves the old value.
+  setRuleTiming = function(panelName, kind, index, cooldownMs, manaCost)
+    local key = panelName or "healbot"
+    local controller = lbRecoveryControllers[key]
+    local cfg = storage and storage[key]
+    local listKey = (kind == "items" or kind == "itemTable") and "itemTable"
+      or (kind == "spells" or kind == "spellTable") and "spellTable"
+    if not controller or controller.blocked() or type(cfg) ~= "table" or not listKey
+        or type(cfg[listKey]) ~= "table" or not recoveryEngine.isFiniteNumber(index)
+        or index < 1 or index % 1 ~= 0 then return false, "invalid rule index" end
+    local rule = cfg[listKey][index]
+    if type(rule) ~= "table" then return false, "rule not found" end
+    local copy = {}
+    for k, v in pairs(rule) do copy[k] = v end
+    if cooldownMs ~= nil then copy.cooldownMs = cooldownMs end
+    if manaCost ~= nil then
+      if listKey ~= "spellTable" then return false, "mana cost applies to spells" end
+      copy.manaCost = manaCost
+    end
+    local valid, err = recoveryEngine.validateRule(copy)
+    if not valid then return false, err end
+    rule.cooldownMs, rule.manaCost = copy.cooldownMs, copy.manaCost
+    controller.changed()
     return true
   end,
   getRules = function(panelName, kind)
     local key = panelName or "healbot"
     local cfg = storage and storage[key]
-    if not cfg then
+    if not lbRecoveryControllers[key] or type(cfg) ~= "table" then
       return nil
     end
     if kind == "items" or kind == "itemTable" then

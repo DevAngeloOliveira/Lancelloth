@@ -146,9 +146,13 @@ if not HealBotConfig[healPanelName] or not HealBotConfig[healPanelName][1] or #H
   }
 end
 
-if not HealBotConfig.currentHealBotProfile or HealBotConfig.currentHealBotProfile == 0 or HealBotConfig.currentHealBotProfile > 5 then 
-  HealBotConfig.currentHealBotProfile = 1
+local function normalizeProfile(n)
+  if type(n) ~= "number" and type(n) ~= "string" then return nil end
+  n = tonumber(n)
+  if not n or n ~= math.floor(n) or n < 1 or n > 5 then return nil end
+  return n
 end
+HealBotConfig.currentHealBotProfile = normalizeProfile(HealBotConfig.currentHealBotProfile) or 1
 
 -- finding correct table, manual unfortunately
 local currentSettings
@@ -171,6 +175,7 @@ activeProfileColor()
 
 ui.title:setOn(currentSettings.enabled)
 ui.title.onClick = function(widget)
+  standBySpells, standByItems = false, false
   currentSettings.enabled = not currentSettings.enabled
   widget:setOn(currentSettings.enabled)
   vBotConfigSave("heal")
@@ -465,6 +470,7 @@ if rootWidget then
   loadSettings()
 
   local profileChange = function()
+    standBySpells, standByItems = false, false
     setActiveProfile()
     activeProfileColor()
     loadSettings()
@@ -481,7 +487,7 @@ if rootWidget then
     currentSettings.MessageDelay = false
     currentSettings.Interval = true
     currentSettings.Conditions = true
-    currentSettings.name = "Profile #" .. HealBotConfig.currentBotProfile
+    currentSettings.name = "Profile #" .. HealBotConfig.currentHealBotProfile
   end
 
   -- profile buttons
@@ -517,6 +523,7 @@ if rootWidget then
   end
 
   HealBot.setOn = function()
+    standBySpells, standByItems = false, false
     currentSettings.enabled = true
     ui.title:setOn(currentSettings.enabled)
     vBotConfigSave("heal")
@@ -527,8 +534,9 @@ if rootWidget then
   end
 
   HealBot.setActiveProfile = function(n)
-    if not n or not tonumber(n) or n < 1 or n > 5 then
-      return error("[HealBot] wrong profile parameter! should be 1 to 5 is " .. n)
+    n = normalizeProfile(n)
+    if not n then
+      return error("[HealBot] wrong profile parameter: expected integer 1 to 5")
     else
       HealBotConfig.currentHealBotProfile = n
       profileChange()
@@ -549,7 +557,7 @@ macro(100, function()
   local somethingIsOnCooldown = false
 
   for _, entry in pairs(currentSettings.spellTable) do
-    if entry.enabled and entry.cost < mana() then
+    if entry.enabled and type(entry.cost) == "number" and entry.cost <= mana() then
       if canCast(entry.spell, not currentSettings.Conditions, not currentSettings.Cooldown) then
         if entry.origin == "HP%" then
           if entry.sign == "=" and hppercent() == entry.value then
