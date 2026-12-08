@@ -114,3 +114,22 @@ Baseline remoto: `2f89ab5e3ea27b476fcbcb45115628c612b3b215`, apos o push do usua
 ### Proximos gates
 
 Buff Management, cura de aliados, coordenacao global de acoes, Spell Registry/Combo Tester, lifecycle de flags Cave, validacao profunda de persistencia, analytics, inventario e integracoes externas permanecem pendentes total ou parcialmente. Nao houve alteracao de OTUI ou perfis reais pelo agente. Sem clone integral (DNS), LuaJIT ou OTClient neste ambiente; nenhum benchmark real. As 78 novas assertions isoladas nao representam aceite in-game. Testar na main atual apos git pull.
+
+
+## 8. Quarta rodada — catalogo de magias, Combo Tester e Buff
+
+Baseline remoto: `efdddbe4d3a94f9ba74745113f5e2cbd19457fd2`, apos novo push do usuario. Usuario informou que os commits anteriores funcionaram em seu OTClient; nao equivale a teste observado nem a aceite desta rodada. A unica diferenca de conteudo desde `a416881` era backup local de cura; preservado.
+
+- `e9c5377`, `f6aead2`: modulo spell_registry, metadados manuais e simulador puro. Nenhuma duracao/custo de servidor inventados.
+- `64dca11`, `7f6e64e`, `e6dd7a7`, `65dcbdb`: API vlib e integracao de Combo, UP, Cura/Fuga e controles de defesa. Shared gap zero por padrao; intervalo legado do Combo permanece 1000 ms. Nao e arbitro de prioridade global.
+- `f751ce7`: Buff com uma sequencia cancelavel sem callbacks de conjuracao pendentes. Preserva formulas/controle visual e offsets 0/1200/1400 ms, aguarda 1000 ms apos ultimo passo para novo ciclo. Verifica mudancas detectadas na sessao e nas formulas.
+- `dea1207`: `texlua tests/spell_registry_test.lua` PASS 53 assertions. Modulo completo local conferido pelo blob 58760b888a3b473f049be0ffd3af81134f5a0ccb; teste local pelo blob c4d9e2fc1f6dd3d5103fbf84ee1dea09abd5139e.
+- `9d2135e`: `texlua tests/buff_sequence_test.lua` PASS 21 assertions. Bloco Buff extraido da fonte remota (1643 caracteres ASCII, checksum FNV-1a 2826960272 coincidente local/remoto); fronteiras OTClient isoladas. Teste local pelo blob b61d34d9fcd5891c9b201e200200374932c8cbd2.
+- `texluac -p` PASS em spell_registry e nos dois novos scripts de teste. Nao foi compilado o checkout integral nesta rodada; DNS do GitHub segue bloqueado no container. `hp.lua`, `ingame_editor.lua` e `vlib.lua` completos ainda precisam de parse no checkout real e teste no cliente.
+
+### Pendencias de aceite
+
+- A06 parcial: sequencia de buff sem schedule; confirmar toggles, troca de personagem, PZ, API de status e duracoes reais no cliente.
+- A12/A13 parcial: gate opcional compartilhado e metadados manuais, simulacao offline. Faltam prioridade global efetiva, confirmacao confiavel de cast/exhaust, range/target validado e correlacao robusta de eventos. Echo observado nao e sucesso. Nao houve teste de dano ou benchmark real.
+- A24 parcial: TimeSpell continua com tempos de sessao e persistencia protegida da rodada anterior; monitoramento confirmado e recast por status especifico ainda pendentes.
+- GUI de catalogo/Combo Tester, perfis compostos/contextuais, inventario, friend healer, analytics completo, integracoes externas, demais gates do Prompt Master permanecem pendentes. Nenhum OTUI ou perfil pessoal alterado pelo agente.
