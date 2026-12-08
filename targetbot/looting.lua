@@ -23,7 +23,13 @@ local function dispatchInventory(operation, timeoutMs, fn, ...)
   local gate = inventoryGate()
   if gate then return gate.dispatch("target_loot", operation, timeoutMs, fn, ...) end
   local ok, result = pcall(fn, ...)
-  return ok and result ~= false
+  if not ok then return false, "dispatch_failed" end
+  if result == false then return false, "dispatch_rejected" end
+  return true, result
+end
+
+local function wasAttempted(sent, reason)
+  return sent or reason == "dispatch_failed" or reason == "dispatch_rejected"
 end
 
 local function nonnegative(value)
@@ -225,7 +231,7 @@ TargetBot.Looting.process = function(targets, dangerLevel)
   waitingUntil = now + 2000
   waitTill = now + math.min(g_game.getPing(),100)
   if not dispatchInventory("open_corpse", 500, g_game.open, container) then
-    waitingForContainer, waitingUntil, waitTill = nil, 0, 0
+    waitingForContainer, waitingUntil, waitTill = nil, 0, now + 300
     status = "Open deferred"
     return false
   end
@@ -295,7 +301,8 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
       nextContainer = item
     elseif itemsById[item:getId()] or (ui.everyItem:isOn() and not item:isContainer()) then
       if (item.lootTries or 0) < 4 then
-        if TargetBot.Looting.lootItem(lootContainers, item) then
+        local sent, reason = TargetBot.Looting.lootItem(lootContainers, item)
+        if wasAttempted(sent, reason) then
           item.lootTries = (item.lootTries or 0) + 1
         end
         return
@@ -318,11 +325,9 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
       waitingForContainer = nextContainer:getId()
       waitingUntil = now + 2000
       waitTill = now + 300 -- give it 0.3s to open
-      if dispatchInventory("open_nested", 500, g_game.open, nextContainer, container) then
-        nextContainer.lootTries = (nextContainer.lootTries or 0) + 1
-      else
-        waitingForContainer, waitingUntil, waitTill = nil, 0, 0
-      end
+      local sent, reason = dispatchInventory("open_nested", 500, g_game.open, nextContainer, container)
+      if wasAttempted(sent, reason) then nextContainer.lootTries = (nextContainer.lootTries or 0) + 1 end
+      if not sent then waitingForContainer, waitingUntil, waitTill = nil, 0, now + 300 end
       return
     end
   end
@@ -347,11 +352,9 @@ TargetBot.Looting.lootItem = function(lootContainers, item)
     for _, container in ipairs(lootContainers) do
       for slot, citem in ipairs(container:getItems()) do
         if item:getId() == citem:getId() and citem:getCount() < 100 then
-          if dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(slot - 1), count) then
-            waitTill = now + 300 -- give it 0.3s to move item
-            return true
-          end
-          return false
+          local sent, reason = dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(slot - 1), count)
+          if wasAttempted(sent, reason) then waitTill = now + 300 end
+          return sent, reason
         end
       end
     end
@@ -359,11 +362,9 @@ TargetBot.Looting.lootItem = function(lootContainers, item)
 
   local container = lootContainers[1]
   if not container then return false end
-  if dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(container:getItemsCount()), 1) then
-    waitTill = now + 300 -- give it 0.3s to move item
-    return true
-  end
-  return false
+  local sent, reason = dispatchInventory("move_loot", 300, g_game.move, item, container:getSlotPosition(container:getItemsCount()), 1)
+  if wasAttempted(sent, reason) then waitTill = now + 300 end
+  return sent, reason
 end
 
 onContainerOpen(function(container, previousContainer)
