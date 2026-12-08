@@ -45,36 +45,36 @@ function castSpell(text)
 end
 
 local dmgTable = {}
-local lastDmgMessage = now
+local function pruneDamageWindow()
+    for i = #dmgTable, 1, -1 do
+        if now < dmgTable[i].t or now - dmgTable[i].t > 3000 then
+            table.remove(dmgTable, i)
+        end
+    end
+end
+
 onTextMessage(function(mode, text)
-    if not text:lower():find("you lose") or not text:lower():find("due to") then
+    if type(text) ~= "string" then return end
+    local lower = text:lower()
+    if not lower:find("you lose", 1, true) or not lower:find("due to", 1, true) then
         return
     end
-    local dmg = string.match(text, "%d+")
-    if #dmgTable > 0 then
-        for k, v in ipairs(dmgTable) do
-            if now - v.t > 3000 then table.remove(dmgTable, k) end
-        end
-    end
-    lastDmgMessage = now
+    local dmg = tonumber(text:match("%d+"))
+    if not dmg or dmg == math.huge or dmg < 0 then return end
+    pruneDamageWindow()
     table.insert(dmgTable, {d = dmg, t = now})
-    schedule(3050, function()
-        if now - lastDmgMessage > 3000 then dmgTable = {} end
-    end)
 end)
 
--- based on data collected by callback calculates per second damage
--- returns number
+-- Observed damage per second, using the original trailing 3s window.
+-- A single event or simultaneous timestamps cannot establish a rate.
 function burstDamageValue()
-    local d = 0
-    local time = 0
-    if #dmgTable > 1 then
-        for i, v in ipairs(dmgTable) do
-            if i == 1 then time = v.t end
-            d = d + v.d
-        end
-    end
-    return math.ceil(d / ((now - time) / 1000))
+    pruneDamageWindow()
+    if #dmgTable < 2 then return 0 end
+    local elapsed = now - dmgTable[1].t
+    if elapsed <= 0 then return 0 end
+    local damage = 0
+    for _, entry in ipairs(dmgTable) do damage = damage + entry.d end
+    return math.ceil(damage / (elapsed / 1000))
 end
 
 -- simplified function from modules
@@ -276,7 +276,7 @@ end
 -- ignoreRL - if true, aparat from cooldown will also check conditions inside gamelib SpellInfo table
 -- ignoreCd - it true, will ignore cooldown
 -- returns boolean
-local Spells = modules.gamelib.SpellInfo['Default']
+local Spells = modules and modules.gamelib and modules.gamelib.SpellInfo and modules.gamelib.SpellInfo["Default"] or {}
 function canCast(spell, ignoreRL, ignoreCd)
     if type(spell) ~= "string" then return end
     spell = spell:lower()
@@ -302,7 +302,7 @@ end
 
 local lastPhrase = ""
 onTalk(function(name, level, mode, text, channelId, pos)
-    if name == player:getName() then
+    if player and name == player:getName() and type(text) == "string" then
         lastPhrase = text:lower()
     end
 end)
@@ -368,11 +368,11 @@ function getSpellCoolDown(text)
     local data = getSpellData(text)
     if not data then return false end
     local icon = false
-    if data.id then
+    if data.id and type(modules.game_cooldown.isCooldownIconActive) == "function" then
         icon = modules.game_cooldown.isCooldownIconActive(data.id)
     end
     local group = false
-    if type(data.group) == "table" then
+    if type(data.group) == "table" and type(modules.game_cooldown.isGroupCooldownIconActive) == "function" then
         for groupId, duration in pairs(data.group) do
             if modules.game_cooldown.isGroupCooldownIconActive(groupId) then
                 group = true
