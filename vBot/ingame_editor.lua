@@ -1103,7 +1103,7 @@ end
 
 local comboRuntime = {
   canCast = function(spell)
-    if Lancelloth and Lancelloth.Spells and not Lancelloth.Spells.canAttempt(spell) then
+    if Lancelloth and Lancelloth.Spells and not Lancelloth.Spells.canAttempt(spell, "combo") then
       return false
     end
     if canCast then
@@ -1155,13 +1155,14 @@ local function runCombo(allowArea)
     local index = ((comboIndex + offset - 1) % #spells) + 1
     local entry = comboEngine.selectComboSpell({spells[index]}, state, comboRuntime)
     if entry then
-      comboIndex = index
-      nextComboCast = now + comboDelay
       if Lancelloth and Lancelloth.Spells then
-        Lancelloth.Spells.tryCast(entry.spellz, allowArea and "combo_up" or "combo")
+        local sent, reason = Lancelloth.Spells.tryCast(entry.spellz, allowArea and "combo_up" or "combo")
+        if not sent and reason ~= "dispatch_failed" then return end
       else
         say(entry.spellz)
       end
+      comboIndex = index
+      nextComboCast = now + comboDelay
       return
     end
   end
