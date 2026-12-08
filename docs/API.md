@@ -73,3 +73,18 @@ R.saveProfile("Farm")
 R.setActiveProfile("Farm", true)
 R.restorePreviousProfile(true)
 ```
+
+
+## 8. Spell Registry, Combo Tester e Buff (quarta rodada)
+
+`vBot/spell_registry.lua` contem o registro manual de magias e simulador puro. `vBot/vlib.lua` publica `Lancelloth.Spells` quando o modulo esta disponivel.
+
+- `Spells.configure(spell, metadata)`: substitui os metadados de uma magia no catalogo do personagem/mundo atual; campos opcionais `manaCost`, `cooldownMs`, `group`, `groupCooldownMs`, `range`, `kind`. Valores numericos finitos e nao negativos. `groupCooldownMs` exige `group`. Campos desconhecidos sao recusados. Use apenas dados verificados no servidor; `range` e `kind` sao descritivos, nao aplicam validacao de distancia/tipo. Sem API de mundo, configuracao persistente e recusada; tentativas continuam com metadados desconhecidos.
+- `Spells.get(spell)`: copia dos metadados, ou nil e motivo. Catalogo versionado em `storage.lancellothSpellRegistry`, persistido pelo framework, sem escrita direta em arquivo.
+- `Spells.setSharedGap(ms)`: intervalo global de tentativa, opt-in, apenas na sessao; zero desativa. Por padrao zero. Uma janela positiva pode adiar a Cura/Fuga se outro consumidor tiver enviado uma tentativa primeiro; nao e um scheduler com prioridade global. Nao configurar valor sem medir o exhaust real.
+- `Spells.canAttempt(spell)`: consulta gates locais de mana/cooldown/grupo. Nao substitui `canCast` e cooldowns do cliente.
+- `Spells.tryCast(spell, source)`: tenta despachar say apos validacao local; true significa despacho, nao efeito confirmado. Falhas de despacho entram no historico.
+- `Spells.stats()`: contadores de tentativas, ecos observados, falhas de despacho e ate 100 eventos recentes. Eco observado em onTalk e correlacao heuristica de ate 2000 ms; nao confirma dano, mana consumida ou sucesso. Estado local reinicializado quando a API detecta sessao diferente, offline ou relogio retrocedendo.
+- `Lancelloth.Combo.plan({steps=8, intervalMs=1000, allowArea=true, monsters=3, mana=100})`: dry-run da lista atual, sem cast. Limite 1–64 passos; mana e quantidade de monstros sao entradas hipoteticas. Retorna lista de `{time, spell, mana}`. Nao simula dano, cooldowns desconhecidos, regeneracao ou feedback do servidor. `Spells.plan(entries, options)` permite lista explicita.
+- Combo/UP, Cura/Fuga, Buff e controles de defesa citados usam o gate. Outros scripts legados, comandos manuais e itens ainda nao passam por ele. Nao habilitar AttackBot legado em paralelo.
+- Buff preserva os tres campos e toggle originais; executor sem schedule, offsets legados 0/1200/1400 ms, novo ciclo a partir de 1000 ms apos a ultima tentativa. Verificacao de 100 ms enquanto o driver esta ativo. Se uma magia estiver bloqueada no seu passo, ela e ignorada ate outro ciclo. Mudancas detectadas de toggle/sessao/PZ/formula invalidam sequencia. Nao promete monitoramento individual de duracao real dos buffs.
