@@ -2777,6 +2777,16 @@ Panels.AutoEquip(hpPanel7)
 
 
 
+-- Optional coordination of existing gear moves. Emergency Cure/Fuga item
+-- actions intentionally remain outside this inventory gate.
+local function lbGearDispatch(operation, fn, ...)
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  if gate and gate.isEnabled and gate.isEnabled() then
+    return gate.dispatch("equipment", operation, 300, fn, ...)
+  end
+  return fn(...)
+end
+
 function jewelleryEquip(parent)
   if not parent then
     parent = panel
@@ -3064,11 +3074,14 @@ Panel
     -- ring unequip conditions
     if storage[panelName].ringEnabled and getFinger() and getFinger():getId() == getActiveItemId(storage[panelName].ringId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueRing and hppercent() >= storage[panelName].ringMax) or (storage[panelName].valueRing and manapercent() >= storage[panelName].ringMax)) then
       if defaultRing then
-        moveToSlot(findItem(defaultRing), SlotFinger, 1)
+        local item = findItem(defaultRing)
+        if item then lbGearDispatch("restore_ring", moveToSlot, item, SlotFinger, 1) end
       else
         for _,container in pairs(getContainers()) do
-          g_game.move(getFinger(), container:getSlotPosition(container:getItemsCount()))
-          return
+          if container:getItemsCount() < container:getCapacity() and not container.lootContainer then
+            lbGearDispatch("unequip_ring", g_game.move, getFinger(), container:getSlotPosition(container:getItemsCount()), 1)
+            return
+          end
         end
       end
     end
@@ -3076,22 +3089,25 @@ Panel
     -- amulet unequip conditions
     if storage[panelName].ammyEnabled and getNeck() and getNeck():getId() == getActiveItemId(storage[panelName].ammyId) and ((storage[panelName].pzCheck and isInPz()) or (not storage[panelName].valueAmmy and hppercent() >= storage[panelName].ammyMax) or (not storage[panelName].valueAmmy and manapercent() >= storage[panelName].ammyMax)) then
       if defaultAmmy then
-        moveToSlot(findItem(defaultAmmy), SlotNeck, 1)
+        local item = findItem(defaultAmmy)
+        if item then lbGearDispatch("restore_amulet", moveToSlot, item, SlotNeck, 1) end
       else
         for _,container in pairs(getContainers()) do
-          g_game.move(getNeck(), container:getSlotPosition(container:getItemsCount()))
-          return
+          if container:getItemsCount() < container:getCapacity() and not container.lootContainer then
+            lbGearDispatch("unequip_amulet", g_game.move, getNeck(), container:getSlotPosition(container:getItemsCount()), 1)
+            return
+          end
         end
       end
     end
 
     -- ring equip conditions
     if storage[panelName].ringEnabled and (not getFinger() or getFinger():getId() ~= getActiveItemId(storage[panelName].ringId)) and (not storage[panelName].pzCheck or not isInPz()) and ((not storage[panelName].valueRing and hppercent() <= storage[panelName].ringMin) or (storage[panelName].valueRing and manapercent() <= storage[panelName].ringMin)) then
-      moveToSlot(ringToEquip, SlotFinger, 1)
+      if ringToEquip then lbGearDispatch("equip_ring", moveToSlot, ringToEquip, SlotFinger, 1) end
     end
     -- amulet equip conditions
     if storage[panelName].ammyEnabled and (not getNeck() or getNeck():getId() ~= getActiveItemId(storage[panelName].ammyId)) and (not storage[panelName].pzCheck or not isInPz()) and ((not storage[panelName].valueAmmy and hppercent() <= storage[panelName].ammyMin) or (storage[panelName].valueAmmy and manapercent() <= storage[panelName].ammyMin)) then
-      moveToSlot(ammyToEquip, SlotNeck, 1)
+      if ammyToEquip then lbGearDispatch("equip_amulet", moveToSlot, ammyToEquip, SlotNeck, 1) end
     end
   end)
   -- end of function
@@ -3119,9 +3135,9 @@ perto = tonumber(storage.melee)
   if not g_game.isAttacking() then return end
   targett = g_game.getAttackingCreature()
     if getDistanceBetween(pos(),targett:getPosition())>1 then
-        moveToSlot(distancia, SlotLeft)--dist
+        if distancia and distancia > 0 then lbGearDispatch("weapon", moveToSlot, distancia, SlotLeft) end
   else
-        moveToSlot(perto, SlotLeft)--melee
+        if perto and perto > 0 then lbGearDispatch("weapon", moveToSlot, perto, SlotLeft) end
     end
 end,hpPanel5)
 
