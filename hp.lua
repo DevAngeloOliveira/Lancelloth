@@ -538,6 +538,9 @@ local recoverySpellRuntime = {
     return cd and cd.isGroupCooldownIconActive and cd.isGroupCooldownIconActive(2) or false
   end,
   canCast = function(spell, entry)
+    if Lancelloth and Lancelloth.Spells and not Lancelloth.Spells.canAttempt(spell) then
+      return false
+    end
     if canCast then
       return canCast(spell)
     end
@@ -1102,30 +1105,47 @@ color:setColor("orange")
 color:setColor("green")
 color:setFont("verdana-11px-rounded")
 
-local buffGen = 0
-local function sayBuffIfValid(spell)
-  if type(spell) == "string" and spell ~= "" then
-    say(spell)
+-- One cancellable sequence, with no scheduled cast callbacks surviving a toggle.
+do
+  local step, started, nextCycle, scope, lastTime = 0, 0, 0, nil, nil
+  local formulas = {}
+  local offsets = {0, 1200, 1400}
+  local function reset()
+    step, started, nextCycle, scope, lastTime = 0, 0, 0, nil, nil
+    formulas = {}
   end
+  local function attempt(spell)
+    if type(spell) ~= "string" or not spell:match("%S") then return end
+    if canCast and not canCast(spell) then return end
+    if Lancelloth and Lancelloth.Spells then
+      Lancelloth.Spells.tryCast(spell, "buff")
+    else
+      say(spell)
+    end
+  end
+  buffs = macro(1000, "Ativar", function() end, hpPanel4)
+  macro(100, function()
+    if not buffs.isOn() or not player or (g_game.isOnline and not g_game.isOnline()) or isInPz() then
+      if scope then reset() end
+      return
+    end
+    local identity = tostring(player:getName())
+    if g_game.getWorldName then identity = tostring(g_game.getWorldName()) .. ":" .. identity end
+    if scope ~= identity or (lastTime and now < lastTime) then reset(); scope = identity end
+    lastTime = now
+    if step == 0 then
+      if now < nextCycle or hasPartyBuff() then return end
+      formulas = {storage.buff or "", storage.buff2 or "", storage.buff3 or ""}
+      started, step = now, 1
+    end
+    if formulas[1] ~= (storage.buff or "") or formulas[2] ~= (storage.buff2 or "")
+        or formulas[3] ~= (storage.buff3 or "") then reset(); return end
+    if now < started + offsets[step] then return end
+    attempt(formulas[step])
+    step = step + 1
+    if step > #offsets then step = 0; nextCycle = now + 1000 end
+  end)
 end
-
-buffs= macro(1000, "Ativar", function()
-  if not hasPartyBuff() and not isInPz() then
-    buffGen = buffGen + 1
-    local gen = buffGen
-    sayBuffIfValid(storage.buff)
-    schedule(1200, function()
-      if gen == buffGen and buffs.isOn() and not isInPz() then
-        sayBuffIfValid(storage.buff2)
-      end
-    end)
-    schedule(1400, function()
-      if gen == buffGen and buffs.isOn() and not isInPz() then
-        sayBuffIfValid(storage.buff3)
-      end
-    end)
-  end
-end,hpPanel4)
 
 bufficon = addIcon("Buff", {item=2137, text="Buff"},buffs)
 
@@ -1846,7 +1866,15 @@ local function lbRunRecovery(kind)
         local selected = recoveryEngine.selectNextAction(cfg[listKey], state, runtime, {sortByPriority = true})
         if selected then
           lbRecoveryAttempts:record(selected, now)
-          if spell then say(selected.spell) else useWith(selected.item, player) end
+          if spell then
+            if Lancelloth and Lancelloth.Spells then
+              Lancelloth.Spells.tryCast(selected.spell, key == "healbot2" and "fuga" or "cura")
+            else
+              say(selected.spell)
+            end
+          else
+            useWith(selected.item, player)
+          end
           return
         end
       end
