@@ -1842,13 +1842,16 @@ curars2(hpPanel)
 
 -- Recovery and Fuga share one executor per resource. Preserve the original
 -- 100/500ms evaluation cadence; one attempted action per resource per tick.
-local function lbRunRecovery(kind)
+local function lbRunRecovery(kind, preview)
   if not player or (g_game.isOnline and not g_game.isOnline()) then
     lbRecoveryAttempts:reset()
     return
   end
   local session = tostring(player:getName())
-  if g_game.getWorldName then session = tostring(g_game.getWorldName()) .. ":" .. session end
+  if type(g_game.getWorldName) == "function" then
+    local ok, world = pcall(g_game.getWorldName)
+    if ok and type(world) == "string" then session = #world .. ":" .. world .. session end
+  end
   if not lbRecoveryAttempts:sync(session, now) then return end
   local spell = kind == "spell"
   local state
@@ -1865,6 +1868,7 @@ local function lbRunRecovery(kind)
         state = state or getRecoveryState()
         local selected = recoveryEngine.selectNextAction(cfg[listKey], state, runtime, {sortByPriority = true})
         if selected then
+          if preview then return true end
           lbRecoveryAttempts:record(selected, now)
           if spell then
             if Lancelloth and Lancelloth.Spells then
@@ -1888,6 +1892,7 @@ macro(500, function() lbRunRecovery("item") end)
 Lancelloth = Lancelloth or {}
 Lancelloth.Recovery = {
   engine = recoveryEngine,
+  hasEligibleSpell = function() return lbRunRecovery("spell", true) == true end,
   applyMysticPreset = function(panelOrTable)
     if type(panelOrTable) == "table" then
       return recoveryEngine.applyMysticPreset(panelOrTable)
