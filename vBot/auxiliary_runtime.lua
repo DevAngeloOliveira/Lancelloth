@@ -16,25 +16,29 @@ function M.install(namespace, inventoryModule, metricsModule)
     return #world..":"..world..name
   end
   local Inventory={}
+  -- Opt-in per observed session. Existing macros retain their legacy timing
+  -- until explicitly enabled. A lease represents a dispatch window, not ACK.
+  local coordinated, inventoryScope, inventoryClock=false,nil,nil
+  local function syncInventory()
+    local scope=session()
+    if scope~=inventoryScope or (inventoryClock and type(now)=="number" and now<inventoryClock) then
+      coordinated=false
+    end
+    inventoryScope,inventoryClock=scope,now
+    if not gate.sync(scope,now) then coordinated=false;return false end
+    return true
+  end
   function Inventory.acquire(owner, operation, timeoutMs)
-    if not gate.sync(session(),now) then return nil,"offline" end
+    if not syncInventory() then return nil,"offline" end
     return gate.acquire(owner,operation,timeoutMs,vBot and vBot.isUsing)
   end
   function Inventory.release(token,owner)
-    gate.sync(session(),now)
+    syncInventory()
     return gate.release(token,owner)
   end
   function Inventory.status()
-    gate.sync(session(),now)
+    syncInventory()
     return gate.status()
-  end
-  -- Opt-in per observed session. Existing macros retain their legacy timing
-  -- until explicitly enabled. A lease represents a dispatch window, not ACK.
-  local coordinated, inventoryScope=false,nil
-  local function syncInventory()
-    local scope=session()
-    if scope~=inventoryScope then coordinated=false;inventoryScope=scope end
-    return gate.sync(scope,now)
   end
   function Inventory.setEnabled(enabled)
     if type(enabled)~="boolean" then return false,"invalid flag" end
