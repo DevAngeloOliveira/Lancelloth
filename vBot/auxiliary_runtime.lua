@@ -28,6 +28,46 @@ function M.install(namespace, inventoryModule, metricsModule)
     gate.sync(session(),now)
     return gate.status()
   end
+  -- Opt-in per observed session. Existing macros retain their legacy timing
+  -- until explicitly enabled. A lease represents a dispatch window, not ACK.
+  local coordinated, inventoryScope=false,nil
+  local function syncInventory()
+    local scope=session()
+    if scope~=inventoryScope then coordinated=false;inventoryScope=scope end
+    return gate.sync(scope,now)
+  end
+  function Inventory.setEnabled(enabled)
+    if type(enabled)~="boolean" then return false,"invalid flag" end
+    if not syncInventory() then return false,"offline" end
+    coordinated=enabled
+    return true
+  end
+  function Inventory.isEnabled()
+    return syncInventory() and coordinated
+  end
+  function Inventory.canDispatch()
+    if not syncInventory() then return false,"offline" end
+    if not coordinated then return true end
+    if vBot and vBot.isUsing then return false,"manual_busy" end
+    if gate.status() then return false,"busy" end
+    return true
+  end
+  function Inventory.dispatch(owner,operation,timeoutMs,fn,...)
+    if type(fn)~="function" then return false,"invalid callback" end
+    local allowed,reason=Inventory.canDispatch()
+    if not allowed then return false,reason end
+    local token
+    if coordinated then
+      token,reason=Inventory.acquire(owner,operation,timeoutMs)
+      if not token then return false,reason end
+    end
+    local ok,result=pcall(fn,...)
+    if not ok or result==false then
+      if token then Inventory.release(token,owner) end
+      return false,ok and "dispatch_rejected" or "dispatch_failed"
+    end
+    return true,result
+  end
   namespace.InventoryGate=Inventory
 
   local Hunt={}
