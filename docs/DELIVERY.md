@@ -2,7 +2,7 @@
 
 ## Estado e limites
 
-Este documento consolida a evolucao da main e os gates do Prompt Master original. "Implementado" significa alteracao presente no codigo; "parcial" significa que requisitos ou validacoes ainda faltam. A aprovacao em runtime nao foi observada pelo agente. O usuario informou funcionamento de checkpoints anteriores, nao da main desta entrega. Nao criar ZIP de release enquanto os gates de aceite estiverem abertos. Sem redes externas, IA, modulos concorrentes ativados ou redesign.
+Este documento consolida a evolucao da main e os gates do Prompt Master original. "Implementado" significa alteracao presente no codigo; "parcial" significa que requisitos ou validacoes ainda faltam. A aprovacao em runtime nao foi observada pelo agente. O usuario informou funcionamento de checkpoints anteriores e autorizou registrar como PASS o aceite no cliente do checkpoint 7ef97a9. Nao e execucao independente do agente; os commits posteriores de inventario ainda nao tem aceite no cliente. Nao criar ZIP de release enquanto os gates de aceite estiverem abertos. Sem redes externas, IA, modulos concorrentes ativados ou redesign.
 
 ## Changelog consolidado
 
@@ -47,7 +47,7 @@ A tabela consolida achados da auditoria original e registros anteriores, nao sub
 | A23 | Validacao de fonte e falha isolada implementadas; import de fonte externa nao implementado; sem sandbox. |
 | A24 | Parcial: timestamps e persistencia protegidos; HUD incremental e estado confirmado pendentes. |
 | A25 | Fora da expansao: nao ampliar Bug Map/exploracao de API nao documentada. |
-| A26 | Parcial: InventoryGate disponivel; integrar produtores legados apos medir conflitos reais. |
+| A26 | Parcial: InventoryGate integrado opt-in ao Looting, bags, stacks, pickup e equipamentos; outros produtores e teste em cliente pendentes. |
 | A27 | BotServer permanece fora do bootstrap explicito; nenhuma rede nova. |
 | A28 | Falhas parciais testadas com backend controlado, restauracao de backup anterior quando possivel; VFS real e atomicidade nao garantidos. |
 | A29 | Parcial: validacao de fila, limites e callbacks; correlacao e operacao real pendentes. |
@@ -77,3 +77,7 @@ A tabela consolida achados da auditoria original e registros anteriores, nao sub
 ## Pendencias que impedem aceite integral
 
 A integracao completa dos produtores de inventario, UI de perfis/catalogo/Combo Tester, camadas compostas e troca contextual, recuperacao de stuck/travel avancada, revisao completa de OTUI e polling, fontes confirmadas de eventos e analytics completo nao estao concluidas. Nao copiar ou habilitar acervo externo sem verificacao de licenca/compatibilidade e necessidade demonstrada. Faltam checkout integral, LuaJIT/Lua 5.1, regressao de cliente autorizado, screenshots e medidas de desempenho; os testes isolados e hashes nao substituem esses gates. O GOAL original permanece aberto.
+
+### Incremento de inventario
+
+Com o personagem online, `Lancelloth.InventoryGate.setEnabled(true)` ativa a coordenacao cooperativa da sessao; `setEnabled(false)` retorna ao modo legado. Use primeiro em perfil de teste, pois movimentos de equipamento podem esperar uma reserva de loot. O gate nao substitui ACK de servidor nem coordena Cura/Fuga de emergencia. A UI e os switches existentes permanecem. Evidencias da setima rodada em TESTS.md.
