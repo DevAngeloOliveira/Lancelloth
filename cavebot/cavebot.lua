@@ -38,6 +38,35 @@ CaveBot.setRetryLimit = function(actionName, limit)
   return true
 end
 
+-- Reserve the existing synchronous waypoint batch, not individual nested
+-- helper calls. A denied reservation must not consume a route retry.
+local inventoryActions = {
+  depositor=true, withdraw=true, inwithdraw=true, dpwithdraw=true,
+  buysupplies=true, sellall=true,
+}
+local function executeWaypoint(name, callback, value, retries, prev)
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  local function invoke()
+    CaveBot.resetWalking()
+    return callback(value, retries, prev)
+  end
+  if type(name) ~= "string" or not inventoryActions[name:lower()]
+      or not gate or not gate.isEnabled or not gate.isEnabled() then
+    return invoke()
+  end
+  local dispatched, result = gate.dispatch("cavebot_inventory", name, 500, function()
+    -- Preserve false/nil as waypoint results, not transport rejection.
+    return {value = invoke()}
+  end)
+  if not dispatched then
+    if result == "busy" or result == "manual_busy" or result == "offline" then
+      return "inventory_deferred"
+    end
+    error("inventory waypoint dispatch: " .. tostring(result))
+  end
+  return result.value
+end
+
 cavebotMacro = macro(20, function()
   if TargetBot and TargetBot.isActive() and not TargetBot.isCaveBotActionAllowed() then
     CaveBot.resetWalking()
@@ -64,11 +93,12 @@ cavebotMacro = macro(20, function()
   local retry = false
   if action then
     local status, result = pcall(function()
-      CaveBot.resetWalking()
-      return action.callback(value, actionRetries, prevActionResult)
+      return executeWaypoint(currentAction.action, action.callback, value, actionRetries, prevActionResult)
     end)
     if status then
-      if result == "retry" then
+      if result == "inventory_deferred" then
+        return
+      elseif result == "retry" then
         actionRetries = actionRetries + 1
         local limit = retryLimits[currentAction.action]
         if limit and actionRetries > limit then
