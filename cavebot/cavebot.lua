@@ -25,6 +25,17 @@ local actionRetries = 0
 local prevActionResult = true
 local retryOwner
 local retryLimits = {}
+local retryPolicies = {}
+local retryStarted, retryLast
+
+-- Optional timing for retry sequences; no new route behavior by default.
+CaveBot.setRetryTiming = function(actionName, timeoutMs, backoffMs)
+  if type(actionName) ~= "string" or not CaveBot.Actions[actionName] then return false, "invalid action" end
+  local function valid(n) return type(n) == "number" and n >= 0 and n < math.huge and n % 1 == 0 end
+  if not valid(timeoutMs) or not valid(backoffMs) then return false, "invalid timing" end
+  retryPolicies[actionName] = (timeoutMs > 0 or backoffMs > 0) and {timeout=timeoutMs,backoff=backoffMs} or nil
+  return true
+end
 
 -- Optional per-action guard. Existing routes keep their current retry policy.
 -- Limits are session-local; zero removes the override.
@@ -86,10 +97,21 @@ cavebotMacro = macro(20, function()
   if not currentAction then return end
   if retryOwner ~= currentAction then
     actionRetries = 0
+    retryStarted, retryLast = nil, nil
     retryOwner = currentAction
   end
   local action = CaveBot.Actions[currentAction.action]  
   local value = currentAction.value
+  local policy = retryPolicies[currentAction.action]
+  local clock = type(now) == "number" and now == now and math.abs(now) < math.huge and now or nil
+  if not clock or (retryLast and clock < retryLast) then retryStarted, retryLast = nil, nil end
+  if policy and clock and retryStarted and policy.timeout > 0 and clock - retryStarted >= policy.timeout then
+    actionRetries, retryOwner, prevActionResult = 0, nil, false
+    warn("CaveBot: retry timeout for " .. tostring(currentAction.action) .. "; paused.")
+    CaveBot.setOff()
+    return
+  end
+  if policy and clock and retryLast and clock - retryLast < policy.backoff then return end
   local retry = false
   if action then
     local status, result = pcall(function()
@@ -100,6 +122,7 @@ cavebotMacro = macro(20, function()
         return
       elseif result == "retry" then
         actionRetries = actionRetries + 1
+        if policy and clock then retryStarted = retryStarted or clock; retryLast = clock end
         local limit = retryLimits[currentAction.action]
         if limit and actionRetries > limit then
           actionRetries, retryOwner, prevActionResult = 0, nil, false
