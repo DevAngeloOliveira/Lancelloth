@@ -88,6 +88,7 @@ function M.new(storage)
     if not finite(ms) or ms<0 then return false,"invalid interval" end
     gap=ms;return true
   end
+  function api.getSharedGap() return gap end
   function api.canAttempt(spell,time,mana)
     local k=key(spell)
     if not scope or not k or not finite(time) then return false,"invalid session or spell" end
