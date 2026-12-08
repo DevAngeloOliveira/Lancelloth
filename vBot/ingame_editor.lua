@@ -420,6 +420,15 @@ end
 
 
 
+local function lbMoveInventory(operation, item, destination, count)
+  local gate = Lancelloth and Lancelloth.InventoryGate
+  if gate and gate.isEnabled and gate.isEnabled() then
+    local sent = gate.dispatch("inventory_tools", operation, 300, g_game.move, item, destination, count)
+    return sent
+  end
+  return g_game.move(item, destination, count)
+end
+
 addCheckBox("juntaritens", "Juntar itens", false, rightPanel, "Junta os itens separados da bag.")
 if true then
 macro(1000, function()
@@ -432,7 +441,7 @@ if settings.juntaritens then
         if item:isStackable() and item:getCount() < 100 then
           local stackWith = toStack[item:getId()]
           if stackWith then
-            g_game.move(item, stackWith[1], math.min(stackWith[2], item:getCount()))
+            lbMoveInventory("stack", item, stackWith[1], math.min(stackWith[2], item:getCount()))
             return
           end
           toStack[item:getId()] = {container:getSlotPosition(i - 1), 100 - item:getCount()}
@@ -469,7 +478,7 @@ if settings.bagpe then
   if tile then
     for _, item in ipairs(tile:getItems()) do
       if item:isPickupable() then
-        if g_game.move(item, {x=65535, y=SlotBack, z=0}, item:getCount()) then
+        if lbMoveInventory("pickup", item, {x=65535, y=SlotBack, z=0}, item:getCount()) then
           delay(100)
         end
       end
