@@ -32,6 +32,8 @@ local description = g_game.getClientVersion() > 960 and "No - just deposit \n Ye
 
 CaveBot.Extensions.Depositor.setup = function()
 	CaveBot.registerAction("depositor", "#002FFF", function(value, retries)
+		if CaveBot.syncReturnIntent and not CaveBot.syncReturnIntent() then return false end
+		if type(storage.caveBot) ~= "table" then return false end
 		-- version check, TODO old tibia
 		if g_game.getClientVersion() < 960 then
 			resetCache()
