@@ -538,6 +538,9 @@ local recoverySpellRuntime = {
     return cd and cd.isGroupCooldownIconActive and cd.isGroupCooldownIconActive(2) or false
   end,
   canCast = function(spell, entry)
+    if Lancelloth and Lancelloth.Spells and not Lancelloth.Spells.canAttempt(spell) then
+      return false
+    end
     if canCast then
       return canCast(spell)
     end
@@ -1846,7 +1849,15 @@ local function lbRunRecovery(kind)
         local selected = recoveryEngine.selectNextAction(cfg[listKey], state, runtime, {sortByPriority = true})
         if selected then
           lbRecoveryAttempts:record(selected, now)
-          if spell then say(selected.spell) else useWith(selected.item, player) end
+          if spell then
+            if Lancelloth and Lancelloth.Spells then
+              Lancelloth.Spells.tryCast(selected.spell, key == "healbot2" and "fuga" or "cura")
+            else
+              say(selected.spell)
+            end
+          else
+            useWith(selected.item, player)
+          end
           return
         end
       end
