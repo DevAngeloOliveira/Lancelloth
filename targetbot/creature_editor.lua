@@ -63,12 +63,10 @@ TargetBot.Creature.edit = function(config, callback) -- callback = function(newC
     end
     if newConfig.name:len() < 1 then return end
 
-    newConfig.regex = ""
-    for part in string.gmatch(newConfig.name, "[^,]+") do
-      if newConfig.regex:len() > 0 then
-        newConfig.regex = newConfig.regex .. "|"
-      end
-      newConfig.regex = newConfig.regex .. "^" .. part:trim():lower():gsub("%*", ".*"):gsub("%?", ".?") .. "$"    
+    newConfig.regex = TargetBot.Creature.buildRegex(newConfig.name)
+    if not newConfig.regex then
+      warn("TargetBot: informe um nome ou wildcard valido.")
+      return
     end
 
     editor:destroy()

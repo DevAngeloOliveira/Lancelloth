@@ -13,20 +13,42 @@ TargetBot.Creature.resetConfigsCache = function()
   TargetBot.Creature.cached = 0
 end
 
+-- Treat names as comma-separated glob patterns, not raw regex. Existing
+-- explicit regex fields remain compatible; edits regenerate from the name.
+TargetBot.Creature.buildRegex = function(name)
+  if type(name) ~= "string" then return nil end
+  local alternatives = {}
+  local special = { ["."]=true, ["^"]=true, ["$"]=true, ["("]=true, [")"]=true,
+    ["["]=true, ["]"]=true, ["{"]=true, ["}"]=true, ["+"]=true, ["|"]=true, ["\\"]=true }
+  for part in name:gmatch("[^,]+") do
+    part = part:match("^%s*(.-)%s*$"):lower()
+    if part ~= "" then
+      local pattern = {}
+      for i = 1, #part do
+        local c = part:sub(i, i)
+        if c == "*" then pattern[#pattern+1] = ".*"
+        elseif c == "?" then pattern[#pattern+1] = ".?"
+        elseif special[c] then pattern[#pattern+1] = "\\" .. c
+        else pattern[#pattern+1] = c end
+      end
+      alternatives[#alternatives+1] = "^" .. table.concat(pattern) .. "$"
+    end
+  end
+  if #alternatives == 0 then return nil end
+  return table.concat(alternatives, "|")
+end
+
 TargetBot.Creature.addConfig = function(config, focus)
   if type(config) ~= 'table' or type(config.name) ~= 'string' then
     return error("Invalid targetbot creature config (missing name)")
   end
   TargetBot.Creature.resetConfigsCache()
 
+  if type(config.regex) ~= "string" or config.regex == "" then
+    config.regex = TargetBot.Creature.buildRegex(config.name)
+  end
   if not config.regex then
-    config.regex = ""
-    for part in string.gmatch(config.name, "[^,]+") do
-      if config.regex:len() > 0 then
-        config.regex = config.regex .. "|"
-      end
-      config.regex = config.regex .. "^" .. part:trim():lower():gsub("%*", ".*"):gsub("%?", ".?") .. "$"
-    end
+    return error("Invalid targetbot creature config (empty name)")
   end
 
   local widget = UI.createWidget("TargetBotEntry", TargetBot.targetList)
@@ -60,8 +82,11 @@ TargetBot.Creature.getConfigs = function(creature)
   end
   local configs = {}
   for _, config in ipairs(TargetBot.targetList:getChildren()) do
-    if regexMatch(name, config.value.regex)[1] then
-      table.insert(configs, config.value)
+    if type(config.value) == "table" and type(config.value.regex) == "string" then
+      local ok, matches = pcall(regexMatch, name, config.value.regex)
+      if ok and type(matches) == "table" and matches[1] then
+        table.insert(configs, config.value)
+      end
     end
   end
   if TargetBot.Creature.cached > 1000 then 

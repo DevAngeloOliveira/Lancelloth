@@ -7,6 +7,36 @@ local containers = {}
 local itemsById = {}
 local containersById = {}
 local dontSave = false
+local waitTill = 0
+local waitingForContainer = nil
+local waitingUntil = 0
+local status = ""
+local lastFoodConsumption = 0
+local generation = 0
+
+local function nonnegative(value)
+  local n = tonumber(value)
+  if not n or n ~= n or n == math.huge or n < 0 then return nil end
+  return n
+end
+
+local function validPosition(p)
+  return (type(p) == "table" or type(p) == "userdata")
+    and type(p.x) == "number" and type(p.y) == "number" and type(p.z) == "number"
+end
+
+-- Discard stale work on profile switches, disable and logout. Do not close
+-- containers the user may be inspecting.
+TargetBot.Looting.resetRuntime = function()
+  generation = generation + 1
+  TargetBot.Looting.list = {}
+  waitTill, waitingForContainer, waitingUntil, status, lastFoodConsumption = 0, nil, 0, "", 0
+  if g_game.getContainers then
+    for _, container in pairs(g_game.getContainers() or {}) do
+      if container.lootContainer then container.lootContainer = false end
+    end
+  end
+end
 
 TargetBot.Looting.setup = function()
   ui = UI.createWidget("TargetBotLootingPanel")
@@ -48,9 +78,10 @@ end
 
 TargetBot.Looting.update = function(data)
   dontSave = true
-  TargetBot.Looting.list = {}
-  ui.items:setItems(data['items'] or {})
-  ui.containers:setItems(data['containers'] or {})
+  TargetBot.Looting.resetRuntime()
+  data = type(data) == "table" and data or {}
+  ui.items:setItems(type(data.items) == "table" and data.items or {})
+  ui.containers:setItems(type(data.containers) == "table" and data.containers or {})
   ui.everyItem:setOn(data['everyItem'])
   ui.maxDangerPanel.value:setText(data['maxDanger'] or 10)
   ui.minCapacityPanel.value:setText(data['minCapacity'] or 100)
@@ -88,25 +119,31 @@ TargetBot.Looting.updateItemsAndContainers = function()
   end
 end
 
-local waitTill = 0
-local waitingForContainer = nil
-local status = ""
-local lastFoodConsumption = 0
-
 TargetBot.Looting.getStatus = function()
   return status
 end
 
 TargetBot.Looting.process = function(targets, dangerLevel)
+  if not player or (g_game.isOnline and not g_game.isOnline()) then
+    TargetBot.Looting.resetRuntime()
+    return false
+  end
+  if waitingForContainer and now > waitingUntil then waitingForContainer = nil end
   if (not items[1] and not ui.everyItem:isOn()) or not containers[1] then
     status = ""
     return false
   end
-  if dangerLevel > tonumber(ui.maxDangerPanel.value:getText()) then
+  local maxDanger = nonnegative(ui.maxDangerPanel.value:getText())
+  local minCapacity = nonnegative(ui.minCapacityPanel.value:getText())
+  if not maxDanger or not minCapacity or type(dangerLevel) ~= "number" then
+    status = "Invalid loot limits"
+    return false
+  end
+  if dangerLevel > maxDanger then
     status = "High danger"
     return false
   end
-  if player:getFreeCapacity() < tonumber(ui.minCapacityPanel.value:getText()) then
+  if player:getFreeCapacity() < minCapacity then
     status = "No cap"
     TargetBot.Looting.list = {}
     return false
@@ -120,7 +157,7 @@ TargetBot.Looting.process = function(targets, dangerLevel)
   if waitTill > now then
     return true
   end
-  local containers = g_game.getContainers()
+  local containers = g_game.getContainers() or {}
   local lootContainers = TargetBot.Looting.getLootContainers(containers)
 
   -- check if there's container for loot and has empty space for it
@@ -140,8 +177,15 @@ TargetBot.Looting.process = function(targets, dangerLevel)
   end
 
   local pos = player:getPosition()
+  if not validPosition(pos) then return false end
+  if type(loot) ~= "table" or not validPosition(loot.pos) then
+    table.remove(TargetBot.Looting.list, storage.extras.lootLast and #TargetBot.Looting.list or 1)
+    status = "Invalid loot entry"
+    return false
+  end
+  loot.tries = nonnegative(loot.tries) or 0
   local dist = math.max(math.abs(pos.x-loot.pos.x), math.abs(pos.y-loot.pos.y))
-  local maxRange = storage.extras.looting or 40
+  local maxRange = nonnegative(storage.extras.looting) or 40
   if loot.tries > 30 or loot.pos.z ~= pos.z or dist > maxRange then
     table.remove(TargetBot.Looting.list, storage.extras.lootLast and #TargetBot.Looting.list or 1)
     return true
@@ -160,9 +204,10 @@ TargetBot.Looting.process = function(targets, dangerLevel)
     return true
   end
 
-  g_game.open(container)
-  waitTill = now + math.min(g_game.getPing(),100)
   waitingForContainer = container:getId()
+  waitingUntil = now + 2000
+  waitTill = now + math.min(g_game.getPing(),100)
+  g_game.open(container)
 
   return true
 end
@@ -244,9 +289,10 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
   if nextContainer then
     nextContainer.lootTries = (nextContainer.lootTries or 0) + 1
     if nextContainer.lootTries < 2 then -- max 0.6s to open it
-      g_game.open(nextContainer, container)
-      waitTill = now + 300 -- give it 0.3s to open
       waitingForContainer = nextContainer:getId()
+      waitingUntil = now + 2000
+      waitTill = now + 300 -- give it 0.3s to open
+      g_game.open(nextContainer, container)
       return
     end
   end
@@ -258,7 +304,7 @@ TargetBot.Looting.lootContainer = function(lootContainers, container)
 end
 
 onTextMessage(function(mode, text)
-  if TargetBot.isOff() then return end
+  if TargetBot.isOff() or type(text) ~= "string" then return end
   if #TargetBot.Looting.list == 0 then return end
   if string.find(text:lower(), "you are not the owner") then -- if we are not the owners of corpse then its a waste of time to try to loot it
     table.remove(TargetBot.Looting.list, storage.extras.lootLast and #TargetBot.Looting.list or 1)
@@ -285,7 +331,9 @@ TargetBot.Looting.lootItem = function(lootContainers, item)
 end
 
 onContainerOpen(function(container, previousContainer)
-  if container:getContainerItem():getId() == waitingForContainer then
+  if not waitingForContainer or now > waitingUntil or not TargetBot.isOn() then return end
+  local item = container and container:getContainerItem()
+  if item and item:getId() == waitingForContainer then
     container.lootContainer = true
     waitingForContainer = nil
   end
@@ -302,8 +350,12 @@ onCreatureDisappear(function(creature)
   local pos = player:getPosition()
   local mpos = creature:getPosition()
   local name = creature:getName()
+  if not validPosition(pos) or not validPosition(mpos) then return end
   if pos.z ~= mpos.z or math.max(math.abs(pos.x-mpos.x), math.abs(pos.y-mpos.y)) > 6 then return end
+  local epoch = generation
   schedule(20, function() -- check in 20ms if there's container (dead body) on that tile
+    if epoch ~= generation or not TargetBot.isOn() or not player then return end
+    if g_game.isOnline and not g_game.isOnline() then return end
     if not containers[1] then return end
     if TargetBot.Looting.list[20] then return end -- too many items to loot
     local tile = g_map.getTile(mpos)

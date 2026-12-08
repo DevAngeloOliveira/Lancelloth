@@ -1049,6 +1049,7 @@ if rootWidget then
     refreshSpells = refreshSpells,
     refreshItems = refreshItems,
     titleWidget = ui.title,
+    window = healWindow,
   }
 end
 
@@ -1803,6 +1804,7 @@ end
     refreshSpells = refreshSpells2,
     refreshItems = refreshItems,
     titleWidget = ui.title2,
+    window = healWindow2,
   }
 end
 
@@ -1951,6 +1953,97 @@ Lancelloth.Recovery = {
     }
   end,
 }
+
+-- Optional named profiles: keep the legacy active storage and UI unchanged.
+-- Explicit switching is allowed only when editors and Recovery toggles are off.
+do
+  local ok, mod = pcall(dofile, "/vBot/recovery_profiles.lua")
+  if ok and type(mod) == "table" and type(mod.new) == "function" then
+    local profiles = mod.new(storage, recoveryEngine.validateRule)
+    local R = Lancelloth.Recovery
+    local function scope(explicitWorld)
+      if not player or (g_game.isOnline and not g_game.isOnline()) then
+        return nil, nil, "character offline"
+      end
+      local character = player:getName()
+      local world
+      if type(g_game.getWorldName) == "function" then
+        local success, value = pcall(g_game.getWorldName)
+        if success and type(value) == "string" and value:match("%S") then world = value end
+      end
+      if world and explicitWorld ~= nil and explicitWorld ~= world then
+        return nil, nil, "world differs from current session"
+      end
+      world = world or explicitWorld
+      if type(world) ~= "string" or not world:match("%S") then
+        return nil, nil, "world unavailable; supply its name explicitly"
+      end
+      return world, character
+    end
+    local function ready()
+      for _, key in ipairs({"healbot", "healbot2"}) do
+        local c, p = lbRecoveryControllers[key], lbRecoveryPanels[key]
+        if not c or c.blocked() or not p or not p.window then return false, "Recovery panel unavailable" end
+        if p.window:isVisible() then return false, "close Recovery and Fuga editors first" end
+      end
+      return true
+    end
+    local function refresh()
+      for _, key in ipairs({"healbot", "healbot2"}) do
+        local p = lbRecoveryPanels[key]
+        local success, err = pcall(function()
+          p.refreshSpells()
+          p.refreshItems()
+          lbRecoveryControllers[key].changed()
+        end)
+        if not success then
+          warn("Recovery profile applied; reload the bot to refresh its editor: " .. tostring(err))
+          return false, "applied; reload editor"
+        end
+      end
+      return true
+    end
+    function R.listProfiles(worldName)
+      local w, c, err = scope(worldName)
+      if err then return nil, err end
+      return profiles.list(w, c)
+    end
+    function R.getActiveProfile(worldName)
+      local _, err, active = R.listProfiles(worldName)
+      if err then return nil, err end
+      return active
+    end
+    function R.saveProfile(name, overwrite, worldName)
+      local w, c, err = scope(worldName)
+      if err then return false, err end
+      local allowed, why = ready()
+      if not allowed then return false, why end
+      return profiles.save(w, c, name, overwrite)
+    end
+    function R.setActiveProfile(name, confirmed, worldName)
+      local w, c, err = scope(worldName)
+      if err then return false, err end
+      local allowed, why = ready()
+      if not allowed then return false, why end
+      local applied, reason = profiles.activate(w, c, name, confirmed)
+      if not applied then return false, reason end
+      local refreshed, refreshReason = refresh()
+      return true, refreshed and nil or refreshReason
+    end
+    function R.restorePreviousProfile(confirmed, worldName)
+      local w, c, err = scope(worldName)
+      if err then return false, err end
+      local allowed, why = ready()
+      if not allowed then return false, why end
+      local applied, reason = profiles.restorePrevious(w, c, confirmed)
+      if not applied then return false, reason end
+      local refreshed, refreshReason = refresh()
+      return true, refreshed and nil or refreshReason
+    end
+  else
+    warn("Recovery profiles unavailable; existing Cura/Fuga unchanged.")
+  end
+end
 
         UI.Separator(hpPanel)
 
