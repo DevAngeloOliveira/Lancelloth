@@ -1252,3 +1252,16 @@ diamondArrowArea = [[
     11111
     01110
 ]]
+
+
+-- Optional diagnostics and inventory coordination, independent of legacy bots.
+do
+    local ok, err = pcall(function()
+        local inventory = dofile("/vBot/inventory_gate.lua")
+        local metrics = dofile("/vBot/hunt_metrics.lua")
+        local adapter = dofile("/vBot/auxiliary_runtime.lua")
+        Lancelloth = Lancelloth or {}
+        adapter.install(Lancelloth, inventory, metrics)
+    end)
+    if not ok then warn("Lancelloth auxiliary APIs unavailable: " .. tostring(err)) end
+end
