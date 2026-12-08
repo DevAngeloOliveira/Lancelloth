@@ -154,3 +154,46 @@ Baseline remoto: `bbe8485467e7362ac544417745df9dd1473a8ce6`. Comparacao com `761
 ### Delta de aceite
 
 A15 parcial: seletor integrado, consulta atual de amizade e fallback autorizado; falta validar a API de visibilidade e magia com alvo no OTClient, catalogo de aliados independente por personagem e regressao de classificacao PvP. A26 parcial: reserva cooperativa com timeout/token, sem integracao de loot, equip, reopen ou demais produtores. Analytics parcial: coleta de XP opt-in e API de observacoes; kills/loot/consumo ainda sem fontes automaticas verificadas, sem dashboard ou estimativa de lucro total. A03/A13: alvo opcional registra tentativa de formula base, nao confirma cura. Pendentes tambem GUI Combo Tester, arbitro de prioridades, camadas de perfis, navegacao avancada e integracoes seletivas. Nenhum OTUI ou perfil pessoal alterado pelo agente. Validar a nova rodada no cliente antes de ampliar os consumidores.
+
+
+## 10. Sexta rodada — falhas de persistencia, lifecycle e prioridade cooperativa
+
+Baseline: `315b65c36e07e350094256d4be8fd572bb990191`. Foram reabertos os dois documentos originais, incluindo A01–A30. Clone direto novamente falhou por DNS; nao houve checkout integral nem cliente OTClient. Nenhuma alteracao OTUI ou de perfil pessoal.
+
+- Store: `22339da`, `400262d`; teste `f90d64a`, `61a6a96`. Rotacao com tentativa de restaurar backup anterior, alias de caminho recusado, codec protegido, fileExists ambiguo bloqueia escrita.
+- Cave: `4c6bdf2`, `d562039`, `a600524`; teste `ece7aec`. Intencao exclusiva por sessao/perfil, sem apagar outras chaves.
+- Lua local: `f625533`, `d3beb42`. Validacao de fonte antes de persistir/reload, falhas isoladas; nao e sandbox.
+- Target: `eeeb72b`, `d6aa74c`, `46c4d51`; teste scripts/target `6577d36`. Veto RP Safe sem efeito colateral dentro do score, desempate deterministico. Um veto de config correspondente tem precedencia sobre configs menos restritivas; validar perfis sobrepostos no cliente.
+- Spell gate: `e4e09cf`, `c6e0345`, `433c231`, `83414ba`; testes `0ae65f5`, `40eb593`. Prioridade opt-in de Recovery no intervalo compartilhado, sem cursor avancado em adiamento. Nao arbitra todas as fontes ou acoes de inventario; sem preempcao.
+
+### Execucao local efetiva (texlua, texluac)
+
+| Suite | Resultado |
+|---|---|
+| tests/store_faults_test.lua | PASS 50 assertions (6f18f47f19218ec7cc17a8e3f60a7b4258b277b0) |
+| tests/return_intent_test.lua | PASS 26 assertions (db84ba99c1fb88512d6f8ffbd6a94e39f51052a9) |
+| tests/script_and_target_test.lua | PASS 48 assertions (ce147474d5cda38d549382917b21446080d7c06f) |
+| tests/priority_gate_test.lua | PASS 26 assertions (c4193c67744381069dcf79d055e68c100f2511ff) |
+| tests/spell_registry_test.lua | PASS 53 assertions reexecutadas, nao novas |
+| tests/runtime_guards_test.lua | parse PASS; suite modificada ainda nao reexecutada no checkout |
+
+150 novas assertions, mais 53 reexecutadas. Testes de backend usam falhas controladas em memoria, nao falhas fisicas do VFS. Tests de prioridade usam registro real e blocos reais de integracao, com fronteiras do cliente e selecao de regra controladas. O teste de Target verifica score/veto/desempate; nao executa o macro completo de targeting.
+
+Arquivos completos locais reconstruidos, hashes Git coincidentes com blobs remotos e `texluac -p` PASS:
+- vBot/lancelloth_store.lua 2f34e34abdec0d0ba42c1a9e85438e103cfa9829
+- vBot/store_gresources.lua db1ca730a2e756ded8a3a58b86c5e3c670b9ec69
+- vBot/cavebot_control_panel.lua e7c557c467819757de219271c8438a2d6d647b13
+- cavebot/supply_check.lua 96725cfb4423bece73c0facd4c5a4a4500d2907e
+- cavebot/depositor.lua c3c19f1fb8fc64cedde637229a3e485f7dd5861a
+- tools.lua f01e823774f8d4a7b285241313fca510ca391512
+- cavebot/actions.lua 2bfbfbc3769c96c083682543cc82eb41e970cbe6
+- targetbot/creature_priority.lua 3cf8bcbb715776ff815612ad62d2c2bbba1da17b
+- targetbot/creature.lua 9467323e31cbee1fa242e03d57e9679b3d2d0142
+- targetbot/target.lua b099fd82cb78e4c5d6ad3d9f82671edb0a90e3b8
+- vBot/spell_registry.lua d44bd084e8d457783500f6b549afef3c918abd4a
+
+Blocos de vlib.lua (4398 caracteres, FNV1a 1132413819), hp.lua (1858, 381049743) e ingame_editor.lua (1808, 3953707632) conferidos local/remoto e exercitados no teste. Nao equivale a compilacao desses tres arquivos completos. Os quatro novos testes e o teste atualizado passaram em parse. PowerShell runner `tests/run_all.ps1` adicionado para o checkout real, nao executado neste ambiente (PowerShell indisponivel). Nenhuma alegacao de LuaJIT, UI, FPS, exhaust ou dano real validado.
+
+### Gates de entrega
+
+A21, A23, A28 e A30 avancaram, com validacao isolada acima. A04/A12/A13: arbitragem cooperativa parcial; ainda falta confirmar efeitos reais, outras fontes de cast, manual e recursos separados. A26: gate de inventario ainda sem consumidores legados; A15: validar cura direcionada e classificacao em jogo. Outros gates pendentes e roteiro de aceite em DELIVERY.md. Aprovacao final depende de checkout, LuaJIT/Lua 5.1, cliente autorizado, screenshots e benchmark quando possivel. Nao declarar GOAL integralmente concluido.
