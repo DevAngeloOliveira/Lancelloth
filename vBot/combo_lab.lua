@@ -200,6 +200,59 @@ LancellothComboLabWindow < MainWindow
     end
     identity=session();selected=1;selectSpell();show(catalogWindow)
   end
+  local analyzerWindow
+  local function analyzerReport()
+    local api=Lancelloth and Lancelloth.ComboAnalyzer
+    if not api then return "Analyzer indisponivel." end
+    local status=api.status()
+    local lines={"Coleta: "..(status.running and "ativa" or "parada"),
+      "Amostras: "..(status.persisted and "por mundo/personagem" or "apenas sessao"),
+      "Descartes: "..status.discarded,
+      "Chakra observado e estimativa liquida; nao confirma custo bruto.",
+      "Dano ainda nao atribuido a tecnicas."}
+    if status.error then lines[#lines+1]="Erro: "..status.error end
+    for _,name in ipairs({"echo","mana","cooldown","group","use","useWith"}) do
+      lines[#lines+1]=name..": "..(status.capabilities[name] and "disponivel" or "indisponivel")
+    end
+    local seen,count={},0
+    for _,entry in ipairs(callbacks.entries() or {}) do
+      if type(entry.spellz)=="string" then
+        local k=trim(entry.spellz):lower()
+        if not seen[k] then
+          seen[k]=true;count=count+1
+          if count<=10 then
+            local m,n=api.get(entry.spellz)
+            lines[#lines+1]=entry.spellz..": MP "..tostring(m.manaCost or "?")..
+              " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?")..
+              " ms | grupo "..tostring(m.group or "?").." / "..tostring(m.groupCooldownMs or "?")
+          end
+        end
+      end
+    end
+    if count>10 then lines[#lines+1]="Apenas as primeiras 10 tecnicas exibidas." end
+    return table.concat(lines,"\n")
+  end
+  button(parent,"Combo Analyzer",function()
+    if not analyzerWindow then
+      analyzerWindow=window("Combo Analyzer")
+      local body=analyzerWindow.body
+      UI.Label("Observa Combo/UP enquanto voce joga.",body)
+      UI.Label("Sem casts extras; 3 amostras consistentes.",body)
+      button(body,"Iniciar aprendizado",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api then return "Analyzer indisponivel." end
+        local ok,err=api.start()
+        return ok and "Coleta iniciada. Use o Combo normalmente." or tostring(err)
+      end)
+      button(body,"Parar aprendizado",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if api then api.stop();return "Coleta parada." end
+        return "Analyzer indisponivel."
+      end)
+      button(body,"Consultar tecnicas aprendidas",analyzerReport)
+    end
+    show(analyzerWindow)
+  end)
   button(parent,"Combo Tester",function() openScenario(false) end)
   button(parent,"Combo Optimizer",function() openScenario(true) end)
   button(parent,"Catalogo de Tecnicas",openCatalog)
