@@ -84,7 +84,7 @@ LancellothComboLabWindow < MainWindow
       if #r.unknown>4 then lines[#lines+1]="Outras: consulte o catalogo." end
     end
     if optimized then
-      lines[#lines+1]="Ordens comparadas: "..#r.results
+      lines[#lines+1]="Candidatas comparadas: "..#r.results
       if r.best then
         lines[#lines+1]="Melhor entre candidatas: "..r.results[r.best].label
         lines[#lines+1]="Objetivo: "..(r.objective=="damage" and "dano configurado" or "quantidade de casts, nao DPS")
@@ -94,11 +94,21 @@ LancellothComboLabWindow < MainWindow
         lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost
           ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "")
       end
+      if r.beamNote then lines[#lines+1]="Busca temporal nao executada: "..r.beamNote end
       if r.best then
-        local order=r.results[r.best].order
-        lines[#lines+1]="Ordem sugerida:"
-        for i=1,math.min(#order,8) do lines[#lines+1]=i..". "..order[i] end
-        if #order>8 then lines[#lines+1]="... ("..#order.." tecnicas)" end
+        local best=r.results[r.best]
+        local order=best.order
+        lines[#lines+1]="Melhor: "..best.casts.." casts | custo "..best.knownCost
+        if best.dynamic then
+          lines[#lines+1]="Sequencia temporal (nao e lista fixa):"
+          for _,row in ipairs(best.rows) do
+            lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana)
+          end
+        else
+          lines[#lines+1]="Ordem sugerida:"
+          for i=1,math.min(#order,8) do lines[#lines+1]=i..". "..order[i] end
+          if #order>8 then lines[#lines+1]="... ("..#order.." tecnicas)" end
+        end
       end
     else
       local x=r.results[1]
