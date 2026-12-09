@@ -3307,133 +3307,30 @@ ui.editPainel.onClick = function(widget)
 
  
 
--- Lancelloth configurable training: inclusive percentage range, opt-in.
+-- Lancelloth training: native OTCv8 DualScrollPanel.
 do
-  local panelName = "lancellothTraining"
-  local function limit(value, fallback)
-    if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then return fallback end
-    return math.max(0, math.min(100, math.floor(value)))
-  end
-  local function formula(value)
-    if type(value) ~= "string" or #value > 160 or value:find("%c") then return "" end
-    local text = value:match("^%s*(.-)%s*$")
-    if text:lower() == "powerdown" then return "power down" end
-    return text
-  end
-  if type(storage[panelName]) ~= "table" then
-    storage[panelName] = {min = 90, max = 100, spell = "power down", enabled = false}
-  end
-  local cfg = storage[panelName]
-  -- Correct only the exact default shipped by the previous version.
-  -- Customized intervals and other commands remain unchanged.
-  if cfg.min == 0 and cfg.max == 72 and cfg.spell == "powerdown" then
-    cfg.min, cfg.max = 90, 100
-  end
-  cfg.min = limit(cfg.min, 90)
-  cfg.max = limit(cfg.max, 100)
-  if cfg.min > cfg.max then cfg.min = cfg.max end
-  if cfg.spell == nil then cfg.spell = "power down" end
-  cfg.spell = formula(cfg.spell)
-  cfg.enabled = cfg.enabled == true
+  local label = UI.Label("-- [[ TREINO ]] --")
+  label:setColor("green")
+  UI.Separator()
+  UI.Separator()
 
-  local title = UI.Label("-- [[ TREINO ]] --")
-  title:setColor("green")
-  local ui = setupUI([[
-Panel
-  height: 59
-  margin-top: 2
-
-  SmallBotSwitch
-    id: title
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    text-align: center
-
-  HorizontalScrollBar
-    id: scroll1
-    anchors.top: title.bottom
-    anchors.left: parent.left
-    anchors.right: parent.horizontalCenter
-    margin-top: 2
-    margin-right: 2
-    minimum: 0
-    maximum: 100
-    step: 1
-
-  HorizontalScrollBar
-    id: scroll2
-    anchors.top: scroll1.top
-    anchors.left: parent.horizontalCenter
-    anchors.right: parent.right
-    margin-left: 2
-    minimum: 0
-    maximum: 100
-    step: 1
-
-  BotTextEdit
-    id: spell
-    anchors.top: scroll1.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    height: 19
-    text-align: center
-]], parent)
-  ui:setId(panelName)
-
-  local function refresh()
-    ui.title:setText(cfg.min .. "% <= mana% <= " .. cfg.max .. "%")
-    ui.title:setOn(cfg.enabled)
-  end
-  ui.scroll1:setValue(cfg.min)
-  ui.scroll2:setValue(cfg.max)
-  ui.spell:setText(cfg.spell)
-  refresh()
-
-  local adjusting = false
-  ui.scroll1.onValueChange = function(scroll, value)
-    if adjusting then return end
-    cfg.min = limit(value, cfg.min)
-    if cfg.min > cfg.max then
-      cfg.max = cfg.min
-      adjusting = true
-      ui.scroll2:setValue(cfg.max)
-      adjusting = false
-    end
-    refresh()
-  end
-  ui.scroll2.onValueChange = function(scroll, value)
-    if adjusting then return end
-    cfg.max = limit(value, cfg.max)
-    if cfg.max < cfg.min then
-      cfg.min = cfg.max
-      adjusting = true
-      ui.scroll1:setValue(cfg.min)
-      adjusting = false
-    end
-    refresh()
-  end
-  ui.spell.onTextChange = function(widget, text)
-    cfg.spell = formula(text)
-  end
-  ui.title.onClick = function()
-    cfg.enabled = not cfg.enabled
-    refresh()
+  if type(storage.manatrainer) ~= "table" then
+    storage.manatrainer = {on=false, title="mana%", text="power down", min=0, max=90}
   end
 
-  macro(200, function()
-    if not cfg.enabled or cfg.spell == "" or not player then return end
-    if g_game.isOnline and not g_game.isOnline() then return end
+  local trainer = macro(200, function()
+    local cfg = storage.manatrainer
+    if not cfg.on then return end
     local mp = manapercent()
-    if type(mp) ~= "number" or mp ~= mp or mp < cfg.min or mp > cfg.max then return end
-    -- Training uses the same chat command path as the original script.
-    -- Inform the passive collector so this command cannot contaminate a cast sample.
-    local analyzer = Lancelloth and Lancelloth.ComboAnalyzer
-    if analyzer and type(analyzer.attempt) == "function" then
-      pcall(analyzer.attempt, cfg.spell, "training")
+    if cfg.min <= mp and mp <= cfg.max and cfg.text:match("%S") then
+      say(cfg.text)
     end
-    say(cfg.spell)
+  end)
+  trainer.setOn(storage.manatrainer.on == true)
+
+  UI.DualScrollPanel(storage.manatrainer, function(widget, newParams)
+    storage.manatrainer = newParams
+    trainer.setOn(newParams.on == true)
   end)
 end
 -- End configurable training
