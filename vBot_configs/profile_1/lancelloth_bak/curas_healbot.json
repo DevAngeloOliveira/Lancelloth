@@ -1,32 +1,32 @@
 {
-  "spellTable": [
+  "itemTable": [
     {
-      "enabled": true,
-      "origin": "HP%",
-      "spell": "Haipa Regeneration",
       "index": 1,
-      "value": 99,
+      "value": 30,
+      "item": 11862,
+      "enabled": true,
+      "origin": "HP",
+      "sign": "<"
+    },
+    {
+      "index": 2,
+      "value": 30,
+      "item": 11862,
+      "enabled": true,
+      "origin": "MP",
       "sign": "<"
     }
   ],
-  "itemTable": [
+  "enabled": true,
+  "spellTable": [
     {
-      "sign": "<",
-      "origin": "HP",
-      "enabled": true,
       "index": 1,
-      "value": 30,
-      "item": 11862
-    },
-    {
-      "sign": "<",
-      "origin": "MP",
+      "value": 99,
+      "spell": "Saiyajin Regeneration",
       "enabled": true,
-      "index": 2,
-      "value": 30,
-      "item": 11862
+      "origin": "HP%",
+      "sign": "<"
     }
   ],
-  "potenabled": true,
-  "enabled": true
+  "potenabled": true
 }
