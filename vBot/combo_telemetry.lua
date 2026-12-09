@@ -3,6 +3,20 @@ local M={}
 function M.install(namespace,engine)
   local learner=engine.new(storage)
   local api,capabilities={},{}
+  local percentage=engine.manaUnit=="percent"
+  local function readMana()
+    if percentage then
+      if type(manapercent)~="function" then return nil end
+      local v=manapercent()
+      if type(v)=="number" and v>=0 and v<=100 then return v end
+      return nil
+    end
+    return mana()
+  end
+  local function normalize(value,max)
+    if type(value)~="number" or type(max)~="number" or max<=0 or value<0 or value>max then return nil end
+    return value/max*100
+  end
   local function identity()
     if not player or (g_game.isOnline and not g_game.isOnline()) then return nil end
     local name=player:getName()
@@ -32,7 +46,9 @@ function M.install(namespace,engine)
   end)
   register("mana",onManaChange,function(who,value,max,old,oldMax)
     if sync() and who==player then
-      if max~=oldMax then learner.item(now) else learner.mana(value,old,now) end
+      if max~=oldMax then learner.item(now)
+      elseif percentage then learner.mana(normalize(value,max),normalize(old,oldMax),now)
+      else learner.mana(value,old,now) end
     end
   end)
   register("cooldown",onSpellCooldown,function(id,duration)
@@ -54,7 +70,7 @@ function M.install(namespace,engine)
   function api.stop() return learner.stop() end
   function api.attempt(spell,source)
     observe(function()
-      if sync() then learner.attempt(spell,source,now,mana()) end
+      if sync() then learner.attempt(spell,source,now,readMana()) end
     end)
   end
   function api.invalidate()
@@ -74,7 +90,7 @@ function M.install(namespace,engine)
   macro(250,function()
     if learner.status().running then
       observe(function()
-        if sync() then learner.pollMana(mana(),now) end
+        if sync() then learner.pollMana(readMana(),now) end
       end)
     end
   end)
