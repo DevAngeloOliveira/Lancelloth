@@ -26,7 +26,8 @@ local luaFiles = {
   "tools",
   "spy_level",
   "supplies",
-  "cavebot_control_panel"
+  "cavebot_control_panel",
+  "panel_shortcuts"
 }
 
 for i, file in ipairs(luaFiles) do
