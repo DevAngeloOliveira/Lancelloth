@@ -86,3 +86,8 @@ Com o personagem online, `Lancelloth.InventoryGate.setEnabled(true)` ativa a coo
 ### Oitava rodada — inventario e retry timing
 
 A26: os waypoints de depositor, withdraw, inbox/depot withdraw, BuySupplies e SellAll agora cooperam com InventoryGate quando habilitado. Dropper adaptado sem carregamento automatico. A22: retry timeout/backoff opt-in, guardas de depot e destino de retirada. As 56 assertions novas e 131 reexecutadas passaram; consulte TESTS.md. As operacoes assincronas, coordenacao de todos os produtores legados e recuperacao automatica de stuck permanecem parciais. Interfaces adicionais, camadas/contexto de perfis, fontes confirmadas de eventos e analytics integral, benchmarking e revisao de UI continuam pendentes. Nao declarar novo PASS in-game apenas por aceite de checkpoint anterior.
+
+
+### Nona rodada — controles Tools e TimeSpell
+
+A24: HUD incremental com estimativas explicitas, limpeza de widgets e reset de prazos por sessao observada. Perfis Recovery: UI minima de listagem/save/apply/restore e composicao de snapshot Cura+Fuga, sem sobrescrever automaticamente; nome de contexto selecionado manualmente. Combo Tester: simulacao em UI nativa; Spell Registry e HuntMetrics: consultas e configuracao/controle opt-in pela mesma aba Tools. 125 assertions isoladas novas, 5 arquivos completos com parse e hash conferidos; bloco HUD conferido e exercitado. Detalhes e limitacoes em TESTS.md. A validacao visual no cliente desta rodada ainda nao foi realizada. A composicao dinamica/automatica de N camadas, fontes de kills/loot/consumo confirmadas, allies por personagem, stuck/travel avancado, integracao seletiva externa e revisao completa de polling/OTUI permanecem parciais ou pendentes. Nao declarar GOAL integralmente concluido.
