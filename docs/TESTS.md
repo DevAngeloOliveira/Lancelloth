@@ -285,3 +285,13 @@ Baseline `b2325147627fa72ed0fa0189e05017b0da1304d4`. Usuario reportou "spell reg
 - `texlua tests/profile_composition_test.lua`: PASS 39 assertions reexecutadas.
 - `texluac -p`: PASS em recovery_profiles.lua e loader_contract_test.lua. Blobs locais conferidos: recovery_profiles.lua `037e67c732c571a07d94a5903902346176f835c8`, loader_contract_test.lua `7f12c2524218f3fa7f66341ed3b403f57706ac75`, profile_composition_test.lua `042e33f0b67d876efea59afa655e92dc45d4403e`.
 - Clone integral ainda falha por DNS. Nao houve parse integral dos arquivos de integracao nem teste visual. Atualizar main, recarregar a custom e usar Tools > Diagnostico das APIs; se falhar, preservar mensagem real e investigar VFS/ordem de carga/erro de modulo. Nenhum perfil pessoal ou OTUI alterado.
+
+
+## Combo Lab — integracao solicitada apos validacao do hotfix
+
+Baseline `fc99350bc0cb5b245b29a1f66ef8d7a58f87382a`. Screenshot do usuario confirma que a simulacao anterior voltou a funcionar no cliente. Nova entrega adiciona Combo Lab no painel existente; nenhum aceite visual dos novos dialogos observado.
+
+- `texlua tests/combo_optimizer_test.lua`: PASS 40 assertions usando planner e registry reais, filtros, custo, cooldown de grupo, dano configurado, dados ausentes e preservacao de lista. Uma expectativa inicial de teste de AoE foi corrigida para um cenario de chakra que permite repetir apenas a tecnica de area; suite final passou.
+- `texlua tests/combo_lab_test.lua`: PASS 41 assertions usando modulos reais e widgets/callbacks controlados; registro de botoes, cenario, modo, resultado incerto, edicao de metadados e rejeicao apos troca de personagem/remocao da tecnica.
+- `texluac -p` PASS em cinco arquivos completos; hashes git conferidos com blobs remotos: combo_optimizer.lua `e806d9121ca8eea2053e33180b1e870c2e822f70`, spell_registry.lua `7e73b0e2305daabb2a40c26c1e4ff828f4b1fd4d`, combo_lab.lua `ebc3dcb9613194dc17dc468cad3e45317d954748`, combo_optimizer_test.lua `d3ae0ec6ca6bed7a0b0770bf005aeb49907e3f3b`, combo_lab_test.lua `08df506b0dd1248b18ca1038d27d1b8170583ec0`.
+- Clone direto novamente bloqueado por DNS. Integracoes em ingame_editor.lua e tools.lua inspecionadas, nao compiladas integralmente. Testes nao renderizam o OTClient nem interpretam OTUI; verificar abertura, espaco dos botoes e dialogs no cliente. Sem parser de !jutsu/!tecnicas, sem telemetria real de dano ou benchmark de performance, sem mudanca na rotacao ativa, sem alteracao de arquivos .otui ou perfis pessoais.
