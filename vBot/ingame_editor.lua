@@ -1238,7 +1238,29 @@ do
       if not entries then return nil, err end
       local registry = Lancelloth.spellRegistry
       if not registry or not registry.plan then return nil, "spell planner unavailable" end
-      return optimizer.compare(entries, options, getMeta, registry.plan, optimize == true)
+      local function simulationMeta(spell)
+        local manual, why = getMeta(spell)
+        if not manual and why == "world and character required" then manual = {} end
+        if not manual then return nil, why end
+        local merged = {}
+        for k,v in pairs(manual) do merged[k] = v end
+        local learner = Lancelloth.ComboAnalyzer
+        if learner then
+          local learned = learner.get(spell)
+          if type(learned) == "table" then
+            -- Manual values always win. Do not mix incompatible group IDs.
+            if merged.manaCost == nil then merged.manaCost = learned.manaCost end
+            if merged.cooldownMs == nil and merged.group == nil and learned.group then
+              merged.cooldownMs = learned.cooldownMs
+            end
+            if merged.group == nil and merged.groupCooldownMs == nil and learned.group then
+              merged.group, merged.groupCooldownMs = learned.group, learned.groupCooldownMs
+            end
+          end
+        end
+        return merged
+      end
+      return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true)
     end
     assert(lab.install(cmbPanel, rootWidget, {
       entries = Lancelloth.Combo.entries,
