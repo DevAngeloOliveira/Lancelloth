@@ -135,6 +135,22 @@ LancellothComboLabWindow < MainWindow
       mobEdit=field(body,"Monstros proximos",0)
       manaEdit=field(body,"Chakra inicial (0-100 em modo %, vazio = ?)", "")
       reserveEdit=field(body,"Reserva de chakra (mesma unidade, simulacao)",0)
+      button(body,"Consultar custos de Recovery",function()
+        local recovery=Lancelloth and Lancelloth.Recovery
+        if not recovery or type(recovery.resourceContext)~="function" then return "Recovery indisponivel." end
+        local state,err=recovery.resourceContext()
+        if not state then return tostring(err) end
+        local shield=state.manaShield==nil and "desconhecido" or (state.manaShield and "ativo" or "inativo")
+        return table.concat({
+          "Chakra atual: "..tostring(state.chakra or "?").."%",
+          "Mana shield (cliente): "..shield,
+          "Cura: "..(state.cura and "ON" or "OFF").." | Fuga: "..(state.fuga and "ON" or "OFF"),
+          "Tecnicas habilitadas: "..state.known.." custo(s) conhecido(s), "..state.unknown.." desconhecido(s).",
+          "Maior custo individual conhecido: "..tostring(state.largestKnownCostPP or "?").." pp",
+          "Referencia para reserva manual; nao estima consumo total nem drain.",
+          "Nenhuma configuracao ou acao foi alterada."
+        },"\n")
+      end)
       areaLabel=UI.Label("Modo: Combo UP",body)
       button(body,"Alternar Combo / UP",function()
         area=not area;areaLabel:setText(area and "Modo: Combo UP" or "Modo: Combo")
