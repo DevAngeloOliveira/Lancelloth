@@ -1987,6 +1987,41 @@ Lancelloth.Recovery = {
   end,
 }
 
+-- Read-only context for Combo Lab. No runtime gating or reserve policy.
+function Lancelloth.Recovery.resourceContext()
+  if not player or (g_game.isOnline and not g_game.isOnline()) then return nil, "offline" end
+  local R = Lancelloth.Recovery
+  local state = {cura=R.isEnabled("healbot"), fuga=R.isEnabled("healbot2"),
+    known=0, unknown=0, largestKnownCostPP=nil}
+  local ok, value = pcall(manapercent)
+  if ok and recoveryEngine.isFiniteNumber(value) and value >= 0 and value <= 100 then state.chakra = value end
+  ok, value = pcall(hasManaShield)
+  if ok and type(value) == "boolean" then state.manaShield = value end
+  local seen = {}
+  for _, panel in ipairs({"healbot", "healbot2"}) do
+    if (panel == "healbot" and state.cura) or (panel == "healbot2" and state.fuga) then
+      local rules = R.getRules(panel, "spells")
+      for _, rule in ipairs(type(rules) == "table" and rules or {}) do
+        if type(rule) == "table" and rule.enabled == true and type(rule.spell) == "string" and recoveryEngine.validateRule(rule) then
+          local key = rule.spell:match("^%s*(.-)%s*$"):lower()
+          if not seen[key] then
+            seen[key] = true
+            local spells = Lancelloth.Spells
+            local resolved, meta = false, nil
+            if spells and type(spells.resolve) == "function" then resolved, meta = pcall(spells.resolve, rule.spell, "percent") end
+            local cost = resolved and type(meta) == "table" and meta.manaCost or nil
+            if recoveryEngine.isFiniteNumber(cost) and cost >= 0 and cost <= 100 then
+              state.known = state.known + 1
+              state.largestKnownCostPP = math.max(state.largestKnownCostPP or 0, cost)
+            else state.unknown = state.unknown + 1 end
+          end
+        end
+      end
+    end
+  end
+  return state
+end
+
 -- Optional named profiles: keep the legacy active storage and UI unchanged.
 -- Explicit switching is allowed only when editors and Recovery toggles are off.
 do
