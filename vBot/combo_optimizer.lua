@@ -14,6 +14,10 @@ function M.compare(entries, opts, getMeta, planner, optimize)
       or not finite(opts.intervalMs) or opts.intervalMs <= 0 or opts.intervalMs > 60000 then
     return nil, "invalid scenario"
   end
+  for _, name in ipairs({"mana","monsters","minAreaMonsters"}) do
+    local v=opts[name]
+    if v~=nil and (not finite(v) or v<0) then return nil, "invalid "..name end
+  end
   local eligible, metadata, unknown = {}, {}, {}
   local completeMana, completeCd, completeDamage = true, true, true
   for _, e in ipairs(entries) do
@@ -82,15 +86,21 @@ function M.compare(entries, opts, getMeta, planner, optimize)
     if not rows then return nil,err end
     local r={label=candidate.label,rows=rows,casts=0,knownCost=0,knownDamage=0,unknownCost=false,unknownDamage=false,order={}}
     for i,e in ipairs(candidate.entries) do r.order[i]=e.spellz end
+    local knownMana=opts.mana
     for _,row in ipairs(rows) do
       if row.spell then
         local meta=metadata[key(row.spell)] or {}
         r.casts=r.casts+1
-        if finite(meta.manaCost) then r.knownCost=r.knownCost+meta.manaCost else r.unknownCost=true end
+        if finite(meta.manaCost) then
+          r.knownCost=r.knownCost+meta.manaCost
+          if knownMana~=nil then knownMana=knownMana-meta.manaCost end
+        else r.unknownCost=true;knownMana=nil end
         if finite(meta.expectedDamage) then r.knownDamage=r.knownDamage+meta.expectedDamage else r.unknownDamage=true end
       end
+      row.knownMana=knownMana
     end
-    if not r.unknownCost and finite(opts.mana) then r.remainingMana=opts.mana-r.knownCost end
+    r.remainingMana=knownMana
+    if not finite(r.knownCost) or not finite(r.knownDamage) then return nil,"simulation totals overflow" end
     if completeDamage then r.estimatedDamage=r.knownDamage end
     results[#results+1]=r
   end
