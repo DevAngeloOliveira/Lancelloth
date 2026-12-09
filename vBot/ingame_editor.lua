@@ -2159,9 +2159,13 @@ local TimeSpellMacro = macro(100, function()
                 end
             end
             local previous = tsRendered[key]
-            if not previous or previous.widget ~= widget or previous.text ~= text then widget:setText(text) end
-            if not previous or previous.widget ~= widget or previous.color ~= color then widget:setColor(color) end
-            tsRendered[key] = {widget=widget, text=text, color=color}
+            if not previous or previous.widget ~= widget then
+                widget:setText(text); widget:setColor(color)
+                tsRendered[key] = {widget=widget, text=text, color=color}
+            else
+                if previous.text ~= text then widget:setText(text); previous.text = text end
+                if previous.color ~= color then widget:setColor(color); previous.color = color end
+            end
         end
     end
     for key in pairs(spellsWidgets) do if not visible[key] then tsDestroy(key) end end
@@ -2170,7 +2174,7 @@ end)
 
 onTalk(function(name, level, mode, text, channelId, pos)
     if not tsSync() or name ~= player:getName() or type(text) ~= "string" then return end
-    local object = TimeSpellConfig.spells[text:lower()]
+    local object = (TimeSpellConfig.spells or {})[text:lower()]
     if type(object) ~= "table" then return end
     local active, total = tonumber(object.activeTime), tonumber(object.totalTime)
     if not active or not total or active ~= active or total ~= total
