@@ -1203,6 +1203,72 @@ Lancelloth.Combo.plan = function(options)
   return Lancelloth.Spells.plan(cfg.spellzTablez, options)
 end
 
+-- The existing Combo configuration is the only source of techniques.
+function Lancelloth.Combo.entries()
+  local cfg = storage[combozPanelName]
+  if type(cfg) ~= "table" or type(cfg.spellzTablez) ~= "table" then
+    return nil, "combo configuration unavailable"
+  end
+  local result = {}
+  for _, entry in ipairs(cfg.spellzTablez) do
+    if type(entry) == "table" then
+      result[#result+1] = {spellz=entry.spellz, enabled=entry.enabled, originz=entry.originz}
+    end
+  end
+  return result
+end
+
+do
+  Lancelloth.ComboLabReady = false
+  local success, reason = pcall(function()
+    local function loadModule(path, key, method)
+      local returned = dofile(path)
+      local mod = type(returned) == "table" and returned or Lancelloth[key]
+      assert(type(mod) == "table" and type(mod[method]) == "function", path .. " unavailable")
+      return mod
+    end
+    local optimizer = loadModule("/vBot/combo_optimizer.lua", "comboOptimizer", "compare")
+    local lab = loadModule("/vBot/combo_lab.lua", "comboLab", "install")
+    local function getMeta(spell)
+      if not Lancelloth.Spells then return nil, "spell registry unavailable" end
+      return Lancelloth.Spells.get(spell)
+    end
+    function Lancelloth.Combo.compare(options, optimize)
+      local entries, err = Lancelloth.Combo.entries()
+      if not entries then return nil, err end
+      local registry = Lancelloth.spellRegistry
+      if not registry or not registry.plan then return nil, "spell planner unavailable" end
+      return optimizer.compare(entries, options, getMeta, registry.plan, optimize == true)
+    end
+    assert(lab.install(cmbPanel, rootWidget, {
+      entries = Lancelloth.Combo.entries,
+      getMeta = getMeta,
+      configure = function(spell, meta)
+        if not Lancelloth.Spells then return false, "spell registry unavailable" end
+        return Lancelloth.Spells.configure(spell, meta)
+      end,
+      compare = Lancelloth.Combo.compare,
+      scenario = function()
+        local s = {intervalMs=comboDelay, monsters=0}
+        if player and (not g_game.isOnline or g_game.isOnline()) then
+          local ok, value = pcall(mana)
+          if ok and type(value) == "number" then s.mana = value end
+          ok, value = pcall(function()
+            return comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
+          end)
+          if ok and type(value) == "number" then s.monsters = value end
+        end
+        return s
+      end
+    }), "Combo Lab installation failed")
+    Lancelloth.ComboLabReady = true
+  end)
+  if not success then
+    warn("Combo Lab unavailable; Tools fallback retained: " .. tostring(reason))
+  end
+end
+
+
 
 
 
