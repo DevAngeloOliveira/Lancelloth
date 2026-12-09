@@ -248,3 +248,30 @@ Baseline: `ea4d902d7b79e6567ac7e4d99ce36de3eeceae3e`. Nenhum novo aceite no clie
 - tests/navigation_timing_test.lua `a4c63d9722f119bdd6b09925cf664d760c3d7e2d`.
 
 A22 e A26 avancaram. Timeout depende de retornar ao executor, inclui esperas posteriores ao primeiro retry, nao e detector continuo de stuck. Gate reserva apenas callbacks sincronos dos waypoints listados, nao confirma efeitos ou abrange vendas assincronas, bank, scripts customizados e chamadas diretas. Dropper permanece inativo. Sem mudancas de OTUI ou perfis. Clone integral ainda bloqueado por DNS; sem execucao direta no cliente nem LuaJIT. Requisitos restantes em DELIVERY.md.
+
+
+## 14. Nona rodada — interfaces, composicao de perfis e HUD incremental
+
+Baseline `36e87c2199225b5c0f76487ad4981fcd917cf128`, dois commits do usuario desde `c274140`; unico arquivo com delta de conteudo: backup pessoal de cura, preservado. Clone direto tentou DNS e falhou novamente. Sem LuaJIT/Lua 5.1/OTClient neste ambiente.
+
+- `804115d`, `dfd2141`: controles nativos em vBot/tools.lua; profile, compose, Combo Tester, Spell Registry e HuntMetrics. API resolvida no clique. Sem novo polling.
+- `d82764d`, `91f940b`: composicao de snapshot Cure/Fuga por escopo e adaptador hp.lua. Sem ativacao/overwrite automaticos.
+- `324044e`, `7b9cfe2`: TimeSpell atualiza somente texto/cor alterados, limpa widgets e prazos por mudanca de sessao observada e distingue tempo estimado com ~. Sem dado de cast confirmado.
+- Testes `74b98c6` / `8548b35`, `b3eeb56`, `0b9c187`.
+
+| Comando executado | Resultado |
+|---|---|
+| texlua tests/tools_ui_test.lua | PASS 53 assertions (versao final; 47 da versao intermediaria nao somadas) |
+| texlua tests/profile_composition_test.lua | PASS 39 assertions |
+| texlua tests/timespell_hud_test.lua | PASS 33 assertions |
+
+125 assertions novas. As cinco copias completas abaixo passaram em `texluac -p` e os hashes de `git hash-object` coincidem com os blobs remotos:
+- vBot/tools.lua `0c58691735ae34cad927ffc4467e6101450cc97b`
+- vBot/recovery_profiles.lua `384edf9e52cff1464b2e8fb470c56bb2fcd3d141`
+- tests/tools_ui_test.lua `ad8e100f1fc1d0bc85c85aeeb173ba394b305662`
+- tests/profile_composition_test.lua `042e33f0b67d876efea59afa655e92dc45d4403e`
+- tests/timespell_hud_test.lua `29a6ed08eef1f808240291dde24e38059fe336f1`.
+
+O teste de UI isola callbacks e APIs existentes, sem renderizar cliente. O teste de composicao usa motor de snapshots real e validador controlado (nao reexecuta a suite completa de recovery_engine). O teste HUD executa o bloco atual extraido, 3958 bytes ASCII, FNV-1a 3761661843 igual ao remoto; nao compila o ingame_editor.lua integral. hp.lua integra uma chamada de API de escopo, alteracao inspecionada, nao compilada integralmente. Sem screenshots nem benchmark real; contabilizar apenas reducao de chamadas redundantes demonstrada no teste. Layout, scroll, foco, modal, reconnect, cast e efeitos continuam sujeitos ao cliente. Sem alteracao de arquivos OTUI, configuracoes pessoais ou branches adicionais.
+
+A24 avancou (HUD incremental estimado); perfis compostos de duas fontes e UI minima de gerenciamento/tester/catalogo/analytics disponiveis. Troca automatica contextual, camadas dinamicas adicionais, lista de aliados independente, integracoes de eventos reais e outras pendencias do Prompt Master permanecem abertas. Aceite anterior do cliente nao se estende automaticamente a este HEAD.
