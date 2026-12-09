@@ -34,6 +34,18 @@ function M.install(namespace,engine)
     end
     return #(world or "")..":"..(world or "")..name,world,name
   end
+  local capture
+  local function captureEvent(kind,...)
+    if not capture then return end
+    if identity()~=capture.identity then capture=nil;return end
+    if now>capture.deadline or now<capture.started or #capture.lines>=12 then return end
+    local parts={}
+    for i=1,select('#',...) do
+      local v=select(i,...)
+      if type(v)=="string" and v~="" then parts[#parts+1]=v:sub(1,600) end
+    end
+    if #parts>0 then capture.lines[#capture.lines+1]=kind..": "..table.concat(parts," | "):sub(1,600) end
+  end
   local function sync()
     return learner.sync(identity(),now)
   end
@@ -52,7 +64,9 @@ function M.install(namespace,engine)
     capabilities[name]=ok
   end
   register("echo",onTalk,function(name,level,mode,text)
-    if sync() and type(name)=="string" and name:lower()==player:getName():lower() then learner.echo(text,now) end
+    local own=player and type(name)=="string" and name:lower()==player:getName():lower()
+    if own then captureEvent("eco proprio",text) end
+    if sync() and own then learner.echo(text,now) end
   end)
   register("mana",onManaChange,function(who,value,max,old,oldMax)
     if sync() and who==player then
@@ -73,7 +87,8 @@ function M.install(namespace,engine)
     register("health",onPlayerHealthChange,function() if sync() then learner.context('health',now) end end)
     register("states",onStatesChange,function() if sync() then learner.context('states',now) end end)
     register("target",onAttackingCreatureChange,function() if sync() then learner.context('target',now) end end)
-    register("text",onTextMessage,function() end)
+    register("text",onTextMessage,function(_,message) captureEvent("mensagem",message) end)
+    register("modal",onModalDialog,function(_,title,message) captureEvent("modal",title,message) end)
   end
   function api.start(mode)
     if not capabilities.echo and not capabilities.cooldown and not capabilities.group and not capabilities.mana then
@@ -87,6 +102,19 @@ function M.install(namespace,engine)
     return learner.start(id,now,world,name,mode)
   end
   function api.stop() return learner.stop() end
+  function api.captureStart()
+    local id=identity()
+    if not id then return false,"offline" end
+    if not capabilities.text and not capabilities.modal and not capabilities.echo then return false,"callbacks ausentes" end
+    capture={identity=id,started=now,deadline=now+10000,lines={}}
+    return true
+  end
+  function api.captureRead()
+    if not capture or identity()~=capture.identity or now<capture.started then capture=nil;return nil,"Sem captura nesta sessao." end
+    local lines={}
+    for i,v in ipairs(capture.lines) do lines[i]=v end
+    return {active=now<=capture.deadline and #lines<12,lines=lines}
+  end
   function api.attempt(spell,source)
     observe(function()
       if sync() then learner.attempt(spell,source,now,readMana(),shield()) end
