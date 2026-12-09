@@ -1,5 +1,26 @@
 setDefaultTab("HP")
 
+-- Fit all native bot tabs in the narrow sidebar without renaming them.
+-- Run after the loader has registered Main/Cave/Target/Tools/HP.
+schedule(100, function()
+  local contents = modules.game_bot and modules.game_bot.contentsPanel
+  local bar = contents and contents.botTabs
+  if not bar or type(bar.getTabs) ~= "function" then return end
+  for _, tab in ipairs(bar:getTabs()) do
+    if type(tab.mergeStyle) == "function" and type(tab.getTextSize) == "function" then
+      local ok, err = pcall(function()
+        tab:mergeStyle({
+          ["padding-left"] = 2,
+          ["padding-right"] = 2,
+          ["text-horizontal-auto-resize"] = false
+        })
+        tab:setWidth(tab:getTextSize().width + tab:getPaddingLeft() + tab:getPaddingRight())
+      end)
+      if not ok then warn("Lancelloth: compact tabs: " .. tostring(err)) end
+    end
+  end
+end)
+
 ---------------------------------------------------------------------------------- PAINEL ----------------------------------------------------------------------------------
 
 
