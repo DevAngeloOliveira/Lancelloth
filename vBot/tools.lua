@@ -1,6 +1,9 @@
 -- Optional controls in the existing Tools tab. No polling or auto-start.
 setDefaultTab("Tools")
 
+-- Do not resurrect the retired analysis controls in normal profile mode.
+if storage.lancellothLegacyComboLab ~= true then return end
+
 local function info(title, message)
   message = tostring(message or "OK")
   if modules and modules.corelib and modules.corelib.displayInfoBox then
