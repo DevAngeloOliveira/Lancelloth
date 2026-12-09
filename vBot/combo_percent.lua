@@ -81,9 +81,14 @@ function M.new(storage)
     end
     if p.netSeen or drop or (correlated and not p.bad and (cd or group)) then count('accepted') else reject('noEvidence') end
   end
-  function A.sync(identity,t)
+  function A.sync(identity,t,world,character)
     if not identity or not finite(t) or identity~=scope or (clock and t<clock) then
       running,pending,quiet=false,nil,0;bucket,persisted,counters,last={},false,{},{};scope=identity
+      local root=storage.lancellothLearnedSpellsPercentV2
+      if identity and key(world) and key(character) and type(root)=='table' and root.version==1 and type(root.scopes)=='table' then
+        local saved=root.scopes[#world..':'..world..character]
+        if type(saved)=='table' then bucket,persisted=saved,true end
+      end
     end
     clock=finite(t) and t or nil
     if running and pending and t>pending.time+WINDOW then finish() end
@@ -148,6 +153,8 @@ function M.new(storage)
     count(reason..'Events');mark(current(t),reason)
     if mode=='calibration' then quiet=math.max(quiet,t+WINDOW) end
   end
+  function A.isRunning() return running end
+  function A.isCalibrating() return running and mode=='calibration' end
   function A.needsPoll() return running and pending~=nil and not pending.netSeen and not pending.drop end
   function A.mana(value,old,t)
     if not running then return end;count('manaEvents')
