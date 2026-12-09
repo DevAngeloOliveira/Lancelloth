@@ -1229,6 +1229,8 @@ do
     end
     local optimizer = loadModule("/vBot/combo_optimizer.lua", "comboOptimizer", "compare")
     local lab = loadModule("/vBot/combo_lab.lua", "comboLab", "install")
+    local beamOk, beam = pcall(loadModule, "/vBot/combo_beam.lua", "comboBeam", "search")
+    if not beamOk then warn("Combo temporal search unavailable: " .. tostring(beam)); beam = nil end
     local function getMeta(spell)
       if not Lancelloth.Spells then return nil, "spell registry unavailable" end
       return Lancelloth.Spells.get(spell)
@@ -1264,7 +1266,7 @@ do
         end
         return merged, nil, uncertainty
       end
-      return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true)
+      return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true, beam and beam.search)
     end
     assert(lab.install(cmbPanel, rootWidget, {
       entries = Lancelloth.Combo.entries,
