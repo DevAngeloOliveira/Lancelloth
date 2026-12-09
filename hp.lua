@@ -3316,16 +3316,23 @@ do
   end
   local function formula(value)
     if type(value) ~= "string" or #value > 160 or value:find("%c") then return "" end
-    return value:match("^%s*(.-)%s*$")
+    local text = value:match("^%s*(.-)%s*$")
+    if text:lower() == "powerdown" then return "power down" end
+    return text
   end
   if type(storage[panelName]) ~= "table" then
-    storage[panelName] = {min = 0, max = 72, spell = "powerdown", enabled = false}
+    storage[panelName] = {min = 90, max = 100, spell = "power down", enabled = false}
   end
   local cfg = storage[panelName]
-  cfg.min = limit(cfg.min, 0)
-  cfg.max = limit(cfg.max, 72)
+  -- Correct only the exact default shipped by the previous version.
+  -- Customized intervals and other commands remain unchanged.
+  if cfg.min == 0 and cfg.max == 72 and cfg.spell == "powerdown" then
+    cfg.min, cfg.max = 90, 100
+  end
+  cfg.min = limit(cfg.min, 90)
+  cfg.max = limit(cfg.max, 100)
   if cfg.min > cfg.max then cfg.min = cfg.max end
-  if cfg.spell == nil then cfg.spell = "powerdown" end
+  if cfg.spell == nil then cfg.spell = "power down" end
   cfg.spell = formula(cfg.spell)
   cfg.enabled = cfg.enabled == true
 
@@ -3420,12 +3427,13 @@ Panel
     if g_game.isOnline and not g_game.isOnline() then return end
     local mp = manapercent()
     if type(mp) ~= "number" or mp ~= mp or mp < cfg.min or mp > cfg.max then return end
-    local spells = Lancelloth and Lancelloth.Spells
-    if spells and type(spells.tryCast) == "function" then
-      spells.tryCast(cfg.spell, "training")
-    else
-      say(cfg.spell)
+    -- Training uses the same chat command path as the original script.
+    -- Inform the passive collector so this command cannot contaminate a cast sample.
+    local analyzer = Lancelloth and Lancelloth.ComboAnalyzer
+    if analyzer and type(analyzer.attempt) == "function" then
+      pcall(analyzer.attempt, cfg.spell, "training")
     end
+    say(cfg.spell)
   end)
 end
 -- End configurable training
