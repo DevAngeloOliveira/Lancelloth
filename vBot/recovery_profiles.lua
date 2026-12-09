@@ -176,4 +176,7 @@ function M.new(storage, validateRule)
   return api
 end
 
+-- OTCv8's script loader may discard the chunk return value.
+Lancelloth = Lancelloth or {}
+Lancelloth.recoveryProfiles = M
 return M
