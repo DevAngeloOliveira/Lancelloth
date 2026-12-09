@@ -49,10 +49,10 @@ function M.new(storage)
     if b.net==nil then b.net={} end
     if type(b.net)~="table" then reject("invalidBucket");return end
     if cd and corroborated and b.icon~=p.icon then
+      local hadIcon=b.icon~=nil
       b.icon=p.icon;b.cd={};b.group={};b.groupCd={}
       -- Preserve pre-existing mana observations if no icon had been learned.
-      if b.hadIcon then b.mana={};b.net={} end
-      b.hadIcon=true
+      if hadIcon then b.mana={};b.net={} end
     end
     local accepted=false
     if cd and corroborated then append(b.cd,p.cd);count("cooldownSamples");accepted=true end
