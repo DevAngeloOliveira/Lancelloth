@@ -75,9 +75,13 @@ LancellothComboLabWindow < MainWindow
   end
   local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,areaLabel
   local area=true
+  local scenarioUnit
   local function report(r,optimized)
+    local suffix=scenarioUnit=="percent" and " pp" or ""
+    local mpSuffix=scenarioUnit=="percent" and "%" or ""
     local lines={"Simulacao local; nenhum cast enviado.",
-      "Cooldowns desconhecidos podem superestimar casts; sem regeneracao."}
+      "Cooldowns desconhecidos podem superestimar casts; sem regeneracao.",
+      scenarioUnit=="percent" and "Chakra em %, custo em pontos percentuais (estimado)." or "Chakra em unidades absolutas."}
     if #r.unknown>0 then
       lines[#lines+1]="Metadados faltantes: "..#r.unknown.." tecnica(s)."
       for i=1,math.min(#r.unknown,4) do lines[#lines+1]=r.unknown[i] end
@@ -91,18 +95,18 @@ LancellothComboLabWindow < MainWindow
       else lines[#lines+1]="Sem recomendacao: faltam chakra/cooldowns ou mana inicial." end
       for i=1,math.min(#r.results,6) do
         local x=r.results[i]
-        lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost
+        lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost..suffix
           ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "")
       end
       if r.beamNote then lines[#lines+1]="Busca temporal nao executada: "..r.beamNote end
       if r.best then
         local best=r.results[r.best]
         local order=best.order
-        lines[#lines+1]="Melhor: "..best.casts.." casts | custo "..best.knownCost
+        lines[#lines+1]="Melhor: "..best.casts.." casts | custo "..best.knownCost..suffix
         if best.dynamic then
           lines[#lines+1]="Sequencia temporal (nao e lista fixa):"
           for _,row in ipairs(best.rows) do
-            lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana)
+            lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana)..mpSuffix
           end
         else
           lines[#lines+1]="Ordem sugerida:"
@@ -113,7 +117,7 @@ LancellothComboLabWindow < MainWindow
     else
       local x=r.results[1]
       for _,row in ipairs(x.rows) do
-        lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana or "?")
+        lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana or "?")..mpSuffix
       end
     end
     return table.concat(lines,"\n")
@@ -127,7 +131,7 @@ LancellothComboLabWindow < MainWindow
       stepEdit=field(body,"Passos (1-16)",8)
       intervalEdit=field(body,"Intervalo (ms)",1000)
       mobEdit=field(body,"Monstros proximos",0)
-      manaEdit=field(body,"Chakra inicial (vazio = desconhecido)","")
+      manaEdit=field(body,"Chakra inicial (0-100 em modo %, vazio = ?)", "")
       areaLabel=UI.Label("Modo: Combo UP",body)
       button(body,"Alternar Combo / UP",function()
         area=not area;areaLabel:setText(area and "Modo: Combo UP" or "Modo: Combo")
@@ -136,21 +140,22 @@ LancellothComboLabWindow < MainWindow
         local steps,interval,monsters=numeric(stepEdit:getText()),numeric(intervalEdit:getText()),numeric(mobEdit:getText())
         local raw=trim(manaEdit:getText());local mp=numeric(raw)
         if not steps or steps<1 or steps>16 or steps%1~=0 or not interval or interval<=0 or interval>60000
-            or not monsters or monsters%1~=0 or (raw~="" and not mp) then return "Parametros invalidos." end
-        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,allowArea=area},mode)
+            or not monsters or monsters%1~=0 or (raw~="" and not mp) or (scenarioUnit=="percent" and mp and mp>100) then return "Parametros invalidos." end
+        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,allowArea=area},mode)
         if not result then return "Nao aplicado: "..tostring(err) end
         return report(result,mode)
       end)
     end
     scenarioWindow:setText(optimize and "Combo Optimizer" or "Combo Tester")
     local s=callbacks.scenario()
+    scenarioUnit=s.manaUnit
     intervalEdit:setText(tostring(s.intervalMs or 1000))
     mobEdit:setText(tostring(s.monsters or 0))
     manaEdit:setText(tostring(s.mana or ""))
     show(scenarioWindow)
   end
   local catalogWindow,selected,label,edits,entries,identity
-  local fields={"manaCost","cooldownMs","group","groupCooldownMs","expectedDamage"}
+  local fields={"manaCost","cooldownMs","group","groupCooldownMs","expectedDamage","manaCostPercent"}
   local function selectSpell()
     local e=entries[selected]
     if not e then
@@ -171,7 +176,7 @@ LancellothComboLabWindow < MainWindow
       button(body,"Anterior",function() if selected>1 then selected=selected-1;selectSpell() end end)
       button(body,"Proxima",function() if selected<#entries then selected=selected+1;selectSpell() end end)
       edits={}
-      local names={"Custo de chakra","Cooldown (ms)","Grupo","Cooldown do grupo (ms)","Dano total por cast (medido)"}
+      local names={"Custo absoluto (legado)","Cooldown (ms)","Grupo","Cooldown do grupo (ms)","Dano total por cast (medido)","Custo de chakra (% do maximo)"}
       for i,k in ipairs(fields) do edits[k]=field(body,names[i],"") end
       button(body,"Salvar metadados",function()
         if not identity or identity~=session() then return "Sessao mudou ou mundo indisponivel; reabra o catalogo." end
@@ -218,7 +223,7 @@ LancellothComboLabWindow < MainWindow
     local lines={"Coleta: "..(status.running and "ativa" or "parada"),
       "Amostras: "..(status.persisted and "por mundo/personagem" or "apenas sessao"),
       "Descartes: "..status.discarded,
-      "Chakra observado e estimativa liquida; nao confirma custo bruto.",
+      "Chakra observado em pontos percentuais (pp); estimativa.",
       "Dano ainda nao atribuido a tecnicas."}
     if status.error then lines[#lines+1]="Erro: "..status.error end
     local c=status.counters or {}
@@ -243,9 +248,10 @@ LancellothComboLabWindow < MainWindow
           seen[k]=true;count=count+1
           if count<=10 then
             local m,n=api.get(entry.spellz)
-            lines[#lines+1]=entry.spellz..": MP "..tostring(m.manaCost or "?")..
+            lines[#lines+1]=entry.spellz..": MP "..tostring(n.manaPercent or m.manaCost or "?")..(n.unit=="percent" and " pp" or "")..
               " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?").." ("..tostring(n.cooldown or 0)..")"..
               " ms | grupo "..tostring(m.group or "?").." / "..tostring(m.groupCooldownMs or "?")
+            if n.observedIntervalMs then lines[#lines+1]="  Intervalo observado: "..n.observedIntervalMs.." ms (nao e CD)." end
             if n.tentativeMana or (n.tentativeCount or 0)>0 then
               lines[#lines+1]="  MP preliminar: "..tostring(n.tentativeMana or "?").." ("..tostring(n.tentativeCount).."); nao usado na otimizacao."
             end
