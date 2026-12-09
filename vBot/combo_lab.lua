@@ -221,9 +221,20 @@ LancellothComboLabWindow < MainWindow
       "Chakra observado e estimativa liquida; nao confirma custo bruto.",
       "Dano ainda nao atribuido a tecnicas."}
     if status.error then lines[#lines+1]="Erro: "..status.error end
+    local c=status.counters or {}
+    lines[#lines+1]="Tentativas: "..(c.attempts or 0).." | aceitas: "..(c.accepted or 0).." | espera: "..(c.quietSkipped or 0)
+    lines[#lines+1]="Eventos: eco "..(c.matchedEcho or 0).." | MP "..(c.manaEvents or 0)..
+      " | CD "..(c.cooldownEvents or 0).." | grupo "..(c.groupEvents or 0)
+    lines[#lines+1]="Sem eco/CD/MP: "..(c.missingEcho or 0).."/"..(c.missingCooldown or 0).."/"..(c.missingMana or 0)
+    lines[#lines+1]="Conflitos: sobreposicao "..(c.overlap or 0).." | outro eco "..(c.otherEcho or 0)..
+      " | itens "..(c.itemEvents or 0).." | MP "..(c.manaConflict or 0)
+    lines[#lines+1]="Invalidas: "..(c.invalidated or 0).." | sem evidencia: "..(c.noEvidence or 0)
+    lines[#lines+1]="Janela: "..tostring(status.windowMs or "?").." ms"
+    local unavailable={}
     for _,name in ipairs({"echo","mana","cooldown","group","use","useWith"}) do
-      lines[#lines+1]=name..": "..(status.capabilities[name] and "disponivel" or "indisponivel")
+      if not status.capabilities[name] then unavailable[#unavailable+1]=name end
     end
+    if #unavailable>0 then lines[#lines+1]="Callbacks ausentes: "..table.concat(unavailable,", ") end
     local seen,count={},0
     for _,entry in ipairs(callbacks.entries() or {}) do
       if type(entry.spellz)=="string" then
@@ -233,8 +244,11 @@ LancellothComboLabWindow < MainWindow
           if count<=10 then
             local m,n=api.get(entry.spellz)
             lines[#lines+1]=entry.spellz..": MP "..tostring(m.manaCost or "?")..
-              " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?")..
+              " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?").." ("..tostring(n.cooldown or 0)..")"..
               " ms | grupo "..tostring(m.group or "?").." / "..tostring(m.groupCooldownMs or "?")
+            if n.tentativeMana or (n.tentativeCount or 0)>0 then
+              lines[#lines+1]="  MP preliminar: "..tostring(n.tentativeMana or "?").." ("..tostring(n.tentativeCount).."); nao usado na otimizacao."
+            end
           end
         end
       end
