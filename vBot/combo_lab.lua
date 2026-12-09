@@ -296,13 +296,30 @@ LancellothComboLabWindow < MainWindow
         return "Analyzer indisponivel."
       end)
       button(body,"Consultar tecnicas aprendidas",analyzerReport)
+      button(body,"Capturar resposta !jutsu / !tecnicas",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api or not api.captureStart then return "Captura indisponivel." end
+        local ok,err=api.captureStart()
+        return ok and "Captura por 10 segundos. Feche este aviso e digite !jutsu ou !tecnicas manualmente no chat. Depois consulte a captura." or tostring(err)
+      end)
+      button(body,"Consultar resposta capturada",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api or not api.captureRead then return "Captura indisponivel." end
+        local result,err=api.captureRead()
+        if not result then return tostring(err) end
+        local lines={result.active and "Captura ativa." or "Captura encerrada.",
+          "Texto bruto; pode conter mensagens nao relacionadas. Nada foi importado."}
+        for _,line in ipairs(result.lines) do lines[#lines+1]=line end
+        if #result.lines==0 then lines[#lines+1]="Nenhuma resposta recebida." end
+        return table.concat(lines,"\n")
+      end)
       button(body,"Diagnostico de fontes",function()
         local api=Lancelloth and Lancelloth.ComboAnalyzer
         if not api then return "Analyzer indisponivel." end
         local status=api.status()
         local lines={"Eventos recebidos desde a instalacao do adaptador.",
           "Disponivel nao significa que o servidor envia eventos."}
-        for _,name in ipairs({"echo","mana","cooldown","group","health","states","target","text","use","useWith"}) do
+        for _,name in ipairs({"echo","mana","cooldown","group","health","states","target","text","modal","use","useWith"}) do
           lines[#lines+1]=name..": "..(status.capabilities[name] and "disponivel" or "ausente")..
             " | recebidos "..tostring((status.received or {})[name] or 0)
         end
