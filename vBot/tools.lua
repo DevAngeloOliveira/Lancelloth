@@ -1,7 +1,5 @@
 -- Optional controls in the existing Tools tab. No polling or auto-start.
 setDefaultTab("Tools")
-UI.Separator()
-UI.Label("-- Lancelloth | Diagnosticos --")
 
 local function info(title, message)
   message = tostring(message or "OK")
@@ -47,71 +45,6 @@ local function number(s)
   if not n or n ~= n or n < 0 or n == math.huge then return nil end
   return n
 end
-
--- Require two deliberate clicks for an active-profile replacement. The
--- confirmation is tied to the observed session, action and input, not stored.
-local profileName, worldName, pending = "", "", nil
-local function worldArg() return worldName ~= "" and worldName or nil end
-local function sessionKey()
-  if not player or (g_game.isOnline and not g_game.isOnline()) then return nil end
-  local name = player:getName()
-  if type(name) ~= "string" or name == "" then return nil end
-  local world = worldName
-  if type(g_game.getWorldName) == "function" then
-    local ok, value = pcall(g_game.getWorldName)
-    if ok and type(value) == "string" and value:match("%S") then world = value end
-  end
-  if world == "" then return nil end
-  return #world .. ":" .. world .. name
-end
-local function confirm(action, name)
-  local key = sessionKey()
-  if not key or type(now) ~= "number" or now ~= now or math.abs(now) == math.huge then
-    pending = nil; return false, "Sessao indisponivel; informe o mundo se necessario."
-  end
-  if pending and pending.action == action and pending.name == name and pending.key == key
-      and now >= pending.time and now - pending.time <= 10000 then
-    pending = nil; return true
-  end
-  pending = {action=action, name=name, key=key, time=now}
-  return false, "Desligue Cura, Potion e Fuga e feche os editores. Repita este botao em ate 10 s para confirmar."
-end
-UI.Label("Perfil Recovery / Fuga")
-UI.TextEdit("", function(_, text) profileName = trim(text); pending = nil end)
-UI.Label("Mundo (se API indisponivel)")
-UI.TextEdit("", function(_, text) worldName = trim(text); pending = nil end)
-button("Listar perfis", function()
-  local names, err, active = invoke("Recovery", "listProfiles", worldArg())
-  if type(names) ~= "table" then return result(false, err) end
-  return "Ativo: " .. tostring(active or "sem nome") .. "\n" .. (#names > 0 and table.concat(names, "\n") or "Nenhum perfil salvo")
-end)
-button("Salvar novo perfil", function()
-  pending = nil
-  return result(invoke("Recovery", "saveProfile", profileName, false, worldArg()))
-end)
-button("Aplicar perfil (2 cliques)", function()
-  if profileName == "" then return "Informe o nome do perfil." end
-  local ok, reason = confirm("apply", profileName)
-  if not ok then return reason end
-  return result(invoke("Recovery", "setActiveProfile", profileName, true, worldArg()))
-end)
-button("Restaurar anterior (2 cliques)", function()
-  local ok, reason = confirm("restore", "")
-  if not ok then return reason end
-  return result(invoke("Recovery", "restorePreviousProfile", true, worldArg()))
-end)
-
-UI.Label("Compor: novo | Cura | Fuga")
-local compositionInput = ""
-UI.TextEdit("", function(_, text) compositionInput = text; pending = nil end)
-button("Compor novo perfil", function()
-  pending = nil
-  local p = fields(compositionInput)
-  if #p ~= 3 or p[1] == "" or p[2] == "" or p[3] == "" then
-    return "Informe nome novo e dois perfis salvos, separados por |."
-  end
-  return result(invoke("Recovery", "composeProfile", p[1], p[2], p[3], false, worldArg()))
-end)
 
 -- Legacy controls remain available when the native Combo Lab fails to load.
 if not (Lancelloth and Lancelloth.ComboLabReady) then
