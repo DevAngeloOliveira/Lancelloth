@@ -295,3 +295,26 @@ Baseline `fc99350bc0cb5b245b29a1f66ef8d7a58f87382a`. Screenshot do usuario confi
 - `texlua tests/combo_lab_test.lua`: PASS 41 assertions usando modulos reais e widgets/callbacks controlados; registro de botoes, cenario, modo, resultado incerto, edicao de metadados e rejeicao apos troca de personagem/remocao da tecnica.
 - `texluac -p` PASS em cinco arquivos completos; hashes git conferidos com blobs remotos: combo_optimizer.lua `e806d9121ca8eea2053e33180b1e870c2e822f70`, spell_registry.lua `7e73b0e2305daabb2a40c26c1e4ff828f4b1fd4d`, combo_lab.lua `ebc3dcb9613194dc17dc468cad3e45317d954748`, combo_optimizer_test.lua `d3ae0ec6ca6bed7a0b0770bf005aeb49907e3f3b`, combo_lab_test.lua `08df506b0dd1248b18ca1038d27d1b8170583ec0`.
 - Clone direto novamente bloqueado por DNS. Integracoes em ingame_editor.lua e tools.lua inspecionadas, nao compiladas integralmente. Testes nao renderizam o OTClient nem interpretam OTUI; verificar abertura, espaco dos botoes e dialogs no cliente. Sem parser de !jutsu/!tecnicas, sem telemetria real de dano ou benchmark de performance, sem mudanca na rotacao ativa, sem alteracao de arquivos .otui ou perfis pessoais.
+
+
+## Combo Analyzer — aprendizado passivo e busca temporal
+
+Baseline `41ef77814327d777ab4234b6abb6ba777892c9ed`. Implementacao exclusivamente em Lua, sem binario externo, injetor ou dependencia adicional.
+
+Execucoes locais (texlua):
+- `tests/combo_analyzer_test.lua`: 35 assertions PASS; correlacao, sobreposicao, invalidacao, mana ambigua, grupo desconhecido, persistencia e isolamento de identidade.
+- `tests/combo_telemetry_test.lua`: 16 assertions PASS; adapter real com callbacks controlados, sem envio de magias.
+- `tests/combo_beam_test.lua`: 20 assertions PASS; espera, repeticao, cooldown individual/grupo, orcamento e limites.
+- `tests/combo_search_integration_test.lua`: 12 assertions PASS; comparador e busca reais com fronteira do planejador estatico controlada, fallback e incerteza de grupo.
+
+Total: 83 assertions isoladas. Os oito arquivos abaixo passaram em texluac -p e tiveram hashes locais comparados com os blobs remotos:
+- vBot/combo_analyzer.lua 74168cc84b9475d06b6b4b57c1b1e8d60f7c2b27
+- vBot/combo_telemetry.lua 10e93e4c6d503ea78f6e693eef86e997e4975011
+- vBot/combo_beam.lua dec4a9aece39117326dbf3ccf070086a77da7a2a
+- vBot/combo_optimizer.lua b8899d3be2e5632a13e33c8ada77c1cd3d697bcb
+- tests/combo_analyzer_test.lua 974dd50c317e9a5a3195731661fafa734376184e
+- tests/combo_telemetry_test.lua a818480466889392a0db800150271fa5abc3d4e2
+- tests/combo_beam_test.lua fa17322675062bb47186c0e46f08f2a281635296
+- tests/combo_search_integration_test.lua baa0fdfda45c566557d3e9222c9f0f9b5c20c678
+
+DNS bloqueia clone direto; integracoes de vlib.lua, ingame_editor.lua e combo_lab.lua inspecionadas, sem compilacao integral ou execucao no OTClient. Necessario verificar callbacks e correlacao do DBO em runtime, layout e persistencia real. Janela de 400 ms e minimo de 3 amostras sao escolhas iniciais nao calibradas no servidor. Estimativas nao alteram gates reais. Dano automatico, alcance, importacao de comandos e regeneracao ainda nao implementados. Sem novo aceite in-game, sem alteracao de perfis pessoais ou arquivos .otui.
