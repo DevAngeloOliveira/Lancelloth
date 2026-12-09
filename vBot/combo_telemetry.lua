@@ -47,7 +47,8 @@ function M.install(namespace,engine)
     if #parts>0 then capture.lines[#capture.lines+1]=kind..": "..table.concat(parts," | "):sub(1,600) end
   end
   local function sync()
-    return learner.sync(identity(),now)
+    local id,world,name=identity()
+    return learner.sync(id,now,world,name)
   end
   local lastError
   local function observe(fn,...)
@@ -136,10 +137,10 @@ function M.install(namespace,engine)
     return s
   end
   macro(250,function()
-    if namespace.ComboAnalyzer==api and learner.status().running then
+    if namespace.ComboAnalyzer==api and (learner.isRunning and learner.isRunning() or not learner.isRunning and learner.status().running) then
       observe(function()
         if sync() then
-          if percentage and learner.context and learner.status().mode=='calibration' and shield()~=false then learner.context('shield',now) end
+          if learner.isCalibrating and learner.isCalibrating() and shield()~=false then learner.context('shield',now) end
           if not learner.needsPoll or learner.needsPoll() then learner.pollMana(readMana(),now) end
         end
       end)
