@@ -14,7 +14,7 @@ local function clone(t)
   for k,v in pairs(t or {}) do out[k] = v end
   return out
 end
-local numeric = {manaCost=true,cooldownMs=true,groupCooldownMs=true,range=true}
+local numeric = {manaCost=true,cooldownMs=true,groupCooldownMs=true,range=true,expectedDamage=true}
 function M.validate(meta)
   if type(meta) ~= "table" then return false, "metadata must be a table" end
   for k,v in pairs(meta) do

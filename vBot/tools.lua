@@ -113,6 +113,8 @@ button("Compor novo perfil", function()
   return result(invoke("Recovery", "composeProfile", p[1], p[2], p[3], false, worldArg()))
 end)
 
+-- Legacy controls remain available when the native Combo Lab fails to load.
+if not (Lancelloth and Lancelloth.ComboLabReady) then
 UI.Separator()
 UI.Label("Combo Tester | somente simulacao")
 UI.Label("Passos | intervalo ms | monstros | mana")
@@ -163,6 +165,8 @@ button("Salvar dados da magia", function()
   if p[4] ~= "" then meta.group = p[4] end
   return result(invoke("Spells", "configure", p[1], meta))
 end)
+
+end
 
 UI.Separator()
 UI.Label("Hunt Analytics | local")

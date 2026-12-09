@@ -1,0 +1,123 @@
+-- Bounded, read-only comparison of rotations using the existing dry-run planner.
+-- Unknown data is never reported as measured damage or remaining chakra.
+local M = {}
+local function finite(n) return type(n) == "number" and n == n and math.abs(n) < math.huge end
+local function key(s)
+  if type(s) ~= "string" or #s > 160 or s:find("%c") then return nil end
+  s = s:match("^%s*(.-)%s*$"):lower()
+  if s ~= "" then return s end
+end
+function M.compare(entries, opts, getMeta, planner, optimize)
+  if type(entries) ~= "table" or type(opts) ~= "table" or type(getMeta) ~= "function"
+      or type(planner) ~= "function" or #entries > 128 then return nil, "invalid comparison input" end
+  if not finite(opts.steps) or opts.steps % 1 ~= 0 or opts.steps < 1 or opts.steps > 32
+      or not finite(opts.intervalMs) or opts.intervalMs <= 0 or opts.intervalMs > 60000 then
+    return nil, "invalid scenario"
+  end
+  for _, name in ipairs({"mana","monsters","minAreaMonsters"}) do
+    local v=opts[name]
+    if v~=nil and (not finite(v) or v<0) then return nil, "invalid "..name end
+  end
+  local eligible, metadata, unknown = {}, {}, {}
+  local completeMana, completeCd, completeDamage = true, true, true
+  for _, e in ipairs(entries) do
+    if type(e) == "table" and e.enabled == true and (e.originz == "COMBO"
+        or (e.originz == "AREA" and opts.allowArea and (opts.monsters or 0) >= (opts.minAreaMonsters or 3))) then
+      local k = key(e.spellz)
+      if not k then return nil, "invalid spell formula" end
+      if not metadata[k] then
+        local meta, err = getMeta(e.spellz)
+        if not meta and err == "world and character required" then meta = {} end
+        if type(meta) ~= "table" then return nil, err or "metadata unavailable" end
+        metadata[k] = meta
+        local missing = {}
+        if not finite(meta.manaCost) then completeMana=false;missing[#missing+1]="chakra" end
+        if not finite(meta.cooldownMs) or (meta.group and not finite(meta.groupCooldownMs)) then
+          completeCd=false;missing[#missing+1]="cooldown"
+        end
+        if not finite(meta.expectedDamage) then completeDamage=false;missing[#missing+1]="damage" end
+        if #missing > 0 then unknown[#unknown+1] = e.spellz .. ": " .. table.concat(missing,", ") end
+      end
+      eligible[#eligible+1] = {spellz=e.spellz,originz=e.originz,enabled=true,index=#eligible+1}
+    end
+  end
+  if #eligible == 0 then return nil, "no eligible enabled spells" end
+  local orders, seen = {}, {}
+  local function add(label, order)
+    local ids = {}
+    for i,e in ipairs(order) do ids[i]=tostring(e.index) end
+    local signature=table.concat(ids,",")
+    if not seen[signature] and #orders < 20 then
+      seen[signature]=true;orders[#orders+1]={label=label,entries=order}
+    end
+  end
+  add("Atual", eligible)
+  if optimize then
+    local function sorted(label, field, descending)
+      local order={}
+      for i,e in ipairs(eligible) do order[i]=e end
+      table.sort(order,function(a,b)
+        local x,y=metadata[key(a.spellz)][field],metadata[key(b.spellz)][field]
+        if x==nil or y==nil then
+          if x~=y then return x~=nil end
+        elseif x~=y then
+          if descending then return x>y else return x<y end
+        end
+        return a.index<b.index
+      end)
+      add(label,order)
+    end
+    if completeDamage then sorted("Maior dano", "expectedDamage", true) end
+    if completeMana then sorted("Menor chakra", "manaCost", false) end
+    if completeCd then sorted("Menor cooldown", "cooldownMs", false) end
+    local reverse={}
+    for i=#eligible,1,-1 do reverse[#reverse+1]=eligible[i] end
+    add("Inversa",reverse)
+    for offset=1,math.min(#eligible-1,15) do
+      local order={}
+      for i=1,#eligible do order[i]=eligible[(i+offset-1)%#eligible+1] end
+      add("Inicio "..(offset+1),order)
+    end
+  end
+  local results={}
+  local reliable=completeMana and completeCd and finite(opts.mana)
+  for _,candidate in ipairs(orders) do
+    local rows,err=planner(candidate.entries,opts,metadata)
+    if not rows then return nil,err end
+    local r={label=candidate.label,rows=rows,casts=0,knownCost=0,knownDamage=0,unknownCost=false,unknownDamage=false,order={}}
+    for i,e in ipairs(candidate.entries) do r.order[i]=e.spellz end
+    local knownMana=opts.mana
+    for _,row in ipairs(rows) do
+      if row.spell then
+        local meta=metadata[key(row.spell)] or {}
+        r.casts=r.casts+1
+        if finite(meta.manaCost) then
+          r.knownCost=r.knownCost+meta.manaCost
+          if knownMana~=nil then knownMana=knownMana-meta.manaCost end
+        else r.unknownCost=true;knownMana=nil end
+        if finite(meta.expectedDamage) then r.knownDamage=r.knownDamage+meta.expectedDamage else r.unknownDamage=true end
+      end
+      row.knownMana=knownMana
+    end
+    r.remainingMana=knownMana
+    if not finite(r.knownCost) or not finite(r.knownDamage) then return nil,"simulation totals overflow" end
+    if completeDamage then r.estimatedDamage=r.knownDamage end
+    results[#results+1]=r
+  end
+  local objective=completeDamage and "damage" or "casts"
+  local best
+  if reliable then
+    best=1
+    for i=2,#results do
+      local a,b=results[i],results[best]
+      local scoreA=objective=="damage" and a.estimatedDamage or a.casts
+      local scoreB=objective=="damage" and b.estimatedDamage or b.casts
+      if scoreA>scoreB or (scoreA==scoreB and a.knownCost<b.knownCost) then best=i end
+    end
+  end
+  return {results=results,best=best,objective=objective,unknown=unknown,reliable=reliable,
+    completeDamage=completeDamage,completeMana=completeMana,completeCd=completeCd}
+end
+Lancelloth=Lancelloth or {}
+Lancelloth.comboOptimizer=M
+return M

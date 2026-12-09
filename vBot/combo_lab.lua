@@ -1,0 +1,210 @@
+-- Native Combo dialogs; reuse the current list, never write its order.
+local M={}
+local function info(title,message)
+  if modules and modules.corelib and modules.corelib.displayInfoBox then
+    modules.corelib.displayInfoBox(title,tostring(message))
+  else warn(title..": "..tostring(message)) end
+end
+local function button(parent,title,fn)
+  return UI.Button(title,function()
+    local ok,message=pcall(fn)
+    if not ok then info(title,"Falha: "..tostring(message))
+    elseif message then info(title,message) end
+  end,parent)
+end
+local function field(parent,label,value)
+  UI.Label(label,parent)
+  return UI.TextEdit(tostring(value or ""),function() end,parent)
+end
+local function trim(s) return s:match("^%s*(.-)%s*$") end
+local function numeric(s)
+  local v=tonumber(s)
+  if not v or v~=v or v<0 or v==math.huge then return nil end
+  return v
+end
+local function session()
+  if not player or (g_game.isOnline and not g_game.isOnline()) then return nil end
+  local name=player:getName()
+  local world
+  if type(g_game.getWorldName)=="function" then
+    local ok,value=pcall(g_game.getWorldName)
+    if ok and type(value)=="string" and value:match("%S") then world=value end
+  end
+  if type(name)~="string" or name=="" or not world then return nil end
+  return #world..":"..world..name
+end
+function M.install(parent,root,callbacks)
+  g_ui.loadUIFromString([[
+LancellothComboLabWindow < MainWindow
+  !text: tr('Combo Lab')
+  font: verdana-11px-rounded
+  color: pink
+  size: 390 460
+  @onEscape: self:hide()
+
+  Panel
+    id: body
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: closeButton.top
+    margin: 5
+    margin-bottom: 8
+    layout:
+      type: verticalBox
+
+  Button
+    id: closeButton
+    !text: tr('Fechar')
+    color: yellow
+    font: verdana-11px-rounded
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    size: 60 22
+    margin-right: 5
+]])
+  local function window(title)
+    local w=UI.createWidget("LancellothComboLabWindow",root)
+    w:setText(title)
+    w:hide()
+    w.closeButton.onClick=function() w:hide() end
+    return w
+  end
+  local function show(w)
+    w:show();w:raise();w:focus()
+  end
+  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,areaLabel
+  local area=true
+  local function report(r,optimized)
+    local lines={"Simulacao local; nenhum cast enviado.",
+      "Cooldowns desconhecidos podem superestimar casts; sem regeneracao."}
+    if #r.unknown>0 then
+      lines[#lines+1]="Metadados faltantes: "..#r.unknown.." tecnica(s)."
+      for i=1,math.min(#r.unknown,4) do lines[#lines+1]=r.unknown[i] end
+      if #r.unknown>4 then lines[#lines+1]="Outras: consulte o catalogo." end
+    end
+    if optimized then
+      lines[#lines+1]="Ordens comparadas: "..#r.results
+      if r.best then
+        lines[#lines+1]="Melhor entre candidatas: "..r.results[r.best].label
+        lines[#lines+1]="Objetivo: "..(r.objective=="damage" and "dano configurado" or "quantidade de casts, nao DPS")
+      else lines[#lines+1]="Sem recomendacao: faltam chakra/cooldowns ou mana inicial." end
+      for i=1,math.min(#r.results,6) do
+        local x=r.results[i]
+        lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost
+          ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "")
+      end
+      if r.best then
+        local order=r.results[r.best].order
+        lines[#lines+1]="Ordem sugerida:"
+        for i=1,math.min(#order,8) do lines[#lines+1]=i..". "..order[i] end
+        if #order>8 then lines[#lines+1]="... ("..#order.." tecnicas)" end
+      end
+    else
+      local x=r.results[1]
+      for _,row in ipairs(x.rows) do
+        lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana or "?")
+      end
+    end
+    return table.concat(lines,"\n")
+  end
+  local function openScenario(optimize)
+    mode=optimize
+    if not scenarioWindow then
+      scenarioWindow=window("Combo Tester")
+      local body=scenarioWindow.body
+      UI.Label("Usa a lista de Combo atual; nao altera a rotacao.",body)
+      stepEdit=field(body,"Passos (1-16)",8)
+      intervalEdit=field(body,"Intervalo (ms)",1000)
+      mobEdit=field(body,"Monstros proximos",0)
+      manaEdit=field(body,"Chakra inicial (vazio = desconhecido)","")
+      areaLabel=UI.Label("Modo: Combo UP",body)
+      button(body,"Alternar Combo / UP",function()
+        area=not area;areaLabel:setText(area and "Modo: Combo UP" or "Modo: Combo")
+      end)
+      button(body,"Executar simulacao",function()
+        local steps,interval,monsters=numeric(stepEdit:getText()),numeric(intervalEdit:getText()),numeric(mobEdit:getText())
+        local raw=trim(manaEdit:getText());local mp=numeric(raw)
+        if not steps or steps<1 or steps>16 or steps%1~=0 or not interval or interval<=0 or interval>60000
+            or not monsters or monsters%1~=0 or (raw~="" and not mp) then return "Parametros invalidos." end
+        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,allowArea=area},mode)
+        if not result then return "Nao aplicado: "..tostring(err) end
+        return report(result,mode)
+      end)
+    end
+    scenarioWindow:setText(optimize and "Combo Optimizer" or "Combo Tester")
+    local s=callbacks.scenario()
+    intervalEdit:setText(tostring(s.intervalMs or 1000))
+    mobEdit:setText(tostring(s.monsters or 0))
+    manaEdit:setText(tostring(s.mana or ""))
+    show(scenarioWindow)
+  end
+  local catalogWindow,selected,label,edits,entries,identity
+  local fields={"manaCost","cooldownMs","group","groupCooldownMs","expectedDamage"}
+  local function selectSpell()
+    local e=entries[selected]
+    if not e then
+      label:setText("Nenhuma tecnica cadastrada")
+      for _,k in ipairs(fields) do edits[k]:setText("") end
+      return
+    end
+    label:setText(selected.."/"..#entries.." - "..e.spellz)
+    local meta,err=callbacks.getMeta(e.spellz)
+    for _,k in ipairs(fields) do edits[k]:setText(tostring(meta and meta[k] or "")) end
+    if not meta then info("Catalogo",err or "Metadados indisponiveis") end
+  end
+  local function openCatalog()
+    if not catalogWindow then
+      catalogWindow=window("Catalogo de Tecnicas")
+      local body=catalogWindow.body
+      label=UI.Label("Tecnica",body)
+      button(body,"Anterior",function() if selected>1 then selected=selected-1;selectSpell() end end)
+      button(body,"Proxima",function() if selected<#entries then selected=selected+1;selectSpell() end end)
+      edits={}
+      local names={"Custo de chakra","Cooldown (ms)","Grupo","Cooldown do grupo (ms)","Dano total por cast (medido)"}
+      for i,k in ipairs(fields) do edits[k]=field(body,names[i],"") end
+      button(body,"Salvar metadados",function()
+        if not identity or identity~=session() then return "Sessao mudou ou mundo indisponivel; reabra o catalogo." end
+        local e=entries[selected]
+        if not e then return "Nenhuma tecnica selecionada." end
+        local current=callbacks.entries()
+        local present=false
+        for _,entry in ipairs(current or {}) do if entry.spellz==e.spellz then present=true;break end end
+        if not present then return "Tecnica removida; reabra o catalogo." end
+        local meta,err=callbacks.getMeta(e.spellz)
+        if not meta then return tostring(err) end
+        for _,k in ipairs(fields) do
+          local value=trim(edits[k]:getText())
+          if value~="" then
+            if k=="group" then meta[k]=value
+            else
+              local v=numeric(value)
+              if not v then return "Valor invalido: "..k end
+              meta[k]=v
+            end
+          end
+        end
+        local ok,why=callbacks.configure(e.spellz,meta)
+        return ok and "Metadados salvos." or ("Nao aplicado: "..tostring(why))
+      end)
+      UI.Label("Campos vazios preservam valores. Sem importacao automatica.",body)
+    end
+    local current,err=callbacks.entries()
+    if not current then return info("Catalogo",err) end
+    entries={};local seen={}
+    for _,e in ipairs(current) do
+      if type(e.spellz)=="string" and e.spellz:match("%S") then
+        local k=trim(e.spellz):lower()
+        if not seen[k] then seen[k]=true;entries[#entries+1]=e end
+      end
+    end
+    identity=session();selected=1;selectSpell();show(catalogWindow)
+  end
+  button(parent,"Combo Tester",function() openScenario(false) end)
+  button(parent,"Combo Optimizer",function() openScenario(true) end)
+  button(parent,"Catalogo de Tecnicas",openCatalog)
+  return true
+end
+Lancelloth=Lancelloth or {}
+Lancelloth.comboLab=M
+return M
