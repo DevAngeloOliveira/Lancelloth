@@ -7,7 +7,7 @@ local function key(s)
   s = s:match("^%s*(.-)%s*$"):lower()
   if s ~= "" then return s end
 end
-function M.compare(entries, opts, getMeta, planner, optimize)
+function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
   if type(entries) ~= "table" or type(opts) ~= "table" or type(getMeta) ~= "function"
       or type(planner) ~= "function" or #entries > 128 then return nil, "invalid comparison input" end
   if not finite(opts.steps) or opts.steps % 1 ~= 0 or opts.steps < 1 or opts.steps > 32
@@ -26,7 +26,7 @@ function M.compare(entries, opts, getMeta, planner, optimize)
       local k = key(e.spellz)
       if not k then return nil, "invalid spell formula" end
       if not metadata[k] then
-        local meta, err = getMeta(e.spellz)
+        local meta, err, evidence = getMeta(e.spellz)
         if not meta and err == "world and character required" then meta = {} end
         if type(meta) ~= "table" then return nil, err or "metadata unavailable" end
         metadata[k] = meta
@@ -35,6 +35,7 @@ function M.compare(entries, opts, getMeta, planner, optimize)
         if not finite(meta.cooldownMs) or (meta.group and not finite(meta.groupCooldownMs)) then
           completeCd=false;missing[#missing+1]="cooldown"
         end
+        if evidence and evidence.groupUnknown then completeCd=false;missing[#missing+1]="shared cooldown unknown" end
         if not finite(meta.expectedDamage) then completeDamage=false;missing[#missing+1]="damage" end
         if #missing > 0 then unknown[#unknown+1] = e.spellz .. ": " .. table.concat(missing,", ") end
       end
@@ -105,6 +106,12 @@ function M.compare(entries, opts, getMeta, planner, optimize)
     results[#results+1]=r
   end
   local objective=completeDamage and "damage" or "casts"
+  local beamNote
+  if reliable and optimize and type(beamSearch)=="function" then
+    local ok,candidate,why=pcall(beamSearch,eligible,opts,metadata,objective)
+    if ok and type(candidate)=="table" then results[#results+1]=candidate
+    else beamNote=tostring(ok and why or candidate) end
+  end
   local best
   if reliable then
     best=1
@@ -116,7 +123,7 @@ function M.compare(entries, opts, getMeta, planner, optimize)
     end
   end
   return {results=results,best=best,objective=objective,unknown=unknown,reliable=reliable,
-    completeDamage=completeDamage,completeMana=completeMana,completeCd=completeCd}
+    completeDamage=completeDamage,completeMana=completeMana,completeCd=completeCd,beamNote=beamNote}
 end
 Lancelloth=Lancelloth or {}
 Lancelloth.comboOptimizer=M

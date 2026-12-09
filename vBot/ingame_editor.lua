@@ -1229,6 +1229,8 @@ do
     end
     local optimizer = loadModule("/vBot/combo_optimizer.lua", "comboOptimizer", "compare")
     local lab = loadModule("/vBot/combo_lab.lua", "comboLab", "install")
+    local beamOk, beam = pcall(loadModule, "/vBot/combo_beam.lua", "comboBeam", "search")
+    if not beamOk then warn("Combo temporal search unavailable: " .. tostring(beam)); beam = nil end
     local function getMeta(spell)
       if not Lancelloth.Spells then return nil, "spell registry unavailable" end
       return Lancelloth.Spells.get(spell)
@@ -1238,7 +1240,33 @@ do
       if not entries then return nil, err end
       local registry = Lancelloth.spellRegistry
       if not registry or not registry.plan then return nil, "spell planner unavailable" end
-      return optimizer.compare(entries, options, getMeta, registry.plan, optimize == true)
+      local function simulationMeta(spell)
+        local manual, why = getMeta(spell)
+        if not manual and why == "world and character required" then manual = {} end
+        if not manual then return nil, why end
+        local merged = {}
+        for k,v in pairs(manual) do merged[k] = v end
+        local learner = Lancelloth.ComboAnalyzer
+        local uncertainty = {}
+        if learner then
+          local learned, evidence = learner.get(spell)
+          if type(learned) == "table" then
+            -- Manual values always win. Never use learning to change runtime gates.
+            if merged.manaCost == nil then merged.manaCost = learned.manaCost end
+            if merged.cooldownMs == nil and evidence then
+              merged.cooldownMs = evidence.individualCooldown
+              if merged.cooldownMs and not merged.group and not learned.group then
+                uncertainty.groupUnknown = true
+              end
+            end
+            if merged.group == nil and merged.groupCooldownMs == nil and learned.group then
+              merged.group, merged.groupCooldownMs = learned.group, learned.groupCooldownMs
+            end
+          end
+        end
+        return merged, nil, uncertainty
+      end
+      return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true, beam and beam.search)
     end
     assert(lab.install(cmbPanel, rootWidget, {
       entries = Lancelloth.Combo.entries,
