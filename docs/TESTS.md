@@ -318,3 +318,13 @@ Total: 83 assertions isoladas. Os oito arquivos abaixo passaram em texluac -p e 
 - tests/combo_search_integration_test.lua baa0fdfda45c566557d3e9222c9f0f9b5c20c678
 
 DNS bloqueia clone direto; integracoes de vlib.lua, ingame_editor.lua e combo_lab.lua inspecionadas, sem compilacao integral ou execucao no OTClient. Necessario verificar callbacks e correlacao do DBO em runtime, layout e persistencia real. Janela de 400 ms e minimo de 3 amostras sao escolhas iniciais nao calibradas no servidor. Estimativas nao alteram gates reais. Dano automatico, alcance, importacao de comandos e regeneracao ainda nao implementados. Sem novo aceite in-game, sem alteracao de perfis pessoais ou arquivos .otui.
+
+
+## Hotfix — aprendizado sem amostras no cliente
+
+Baseline `2d825fecc722f47d2311c4ae3290e1357d7584ab`. Screenshot do usuario: coleta ativa, callbacks registrados, 36 descartes e nenhum metadado aprendido. Causa exata em runtime ainda nao confirmada. O motor exigia eco e cooldown individual para aceitar qualquer amostra e exibia zero quando havia menos de tres. Janela alterada de 400 para 750 ms; diagnostico por evento e motivo, amostras independentes, polling de chakra dentro da janela, e tolerancia a callbacks ausentes. Itens invalidam apenas mana; sobreposicao de casts continua descartada. Chakra isolado sem eco/cooldown permanece preliminar e fora da otimizacao. Ausencia de grupo nao implica cooldown zero. Nao houve casts extras ou mudancas de gates de combate.
+
+- `texlua tests/combo_analyzer_test.lua`: PASS 52 assertions.
+- `texlua tests/combo_telemetry_test.lua`: PASS 17 assertions.
+- `texluac -p` PASS nos dois modulos e dois testes completos; git hash-object local conferido com blobs remotos: combo_analyzer.lua 979d4c461388428b797aba388d4c0f0651a59489, combo_telemetry.lua 95630bd33111f12c2f20b2f295201a44f83a9442, combo_analyzer_test.lua 418284dcacbf53eca8112fd7023fae7a36842662, combo_telemetry_test.lua 64540961d2b8e02ea84362163e36f28bfeca07cb.
+- Alteracao de relatorio combo_lab.lua inspecionada; nao executada no OTClient. Callbacks registrados nao comprovam eventos recebidos. Confirmar com novo relatorio apos aprendizado em combate normal; se houver sobreposicoes, testar temporariamente sem outras automacoes quando seguro. Sem dano atribuido, parser de !jutsu ou garantia de custo bruto.
