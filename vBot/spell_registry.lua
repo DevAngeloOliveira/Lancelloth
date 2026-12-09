@@ -184,4 +184,7 @@ function M.plan(entries, opts, metadata)
   end
   return result
 end
+-- OTCv8's script loader may discard the chunk return value.
+Lancelloth = Lancelloth or {}
+Lancelloth.spellRegistry = M
 return M
