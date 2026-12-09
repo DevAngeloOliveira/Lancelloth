@@ -32,38 +32,20 @@ rr:setColor("red")
 
 
 
-local loadPanelName = "Lancelloth"
-  local ui = setupUI([[
-Panel
-
-  height: 20
-
-  Label
-    id: editDboorigins
-    color: pink
-    font: verdana-11px-rounded
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    height: 20
-    !text: tr('')
-
-
-  ]], parent)
-
-
-ui.editDboorigins.onClick = function(widget)
+-- Compact separators only in Main; keep the native styles elsewhere.
+local function compactMainSeparator()
+  setupUI([[
+HorizontalSeparator
+  margin-top: 2
+  margin-bottom: 1
+]], parent)
 end
-
--------------------------------------------------------------------------------------------------------------------------------------------
-
-
 
   local loadPanelName = "Outfit"
   local ui = setupUI([[
 Panel
 
-  height: 20
+  height: 17
 
   Button
     id: editOutfit
@@ -72,7 +54,7 @@ Panel
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 20
+    height: 17
     text: - Outfit  -
     tooltip: Mudar de roupa
 
@@ -92,7 +74,7 @@ ui.editOutfit.onClick = function(widget)
         end
     end)
 end 
-UI.Separator()
+compactMainSeparator()
 
 
 
@@ -109,7 +91,7 @@ UI.Separator()
   local ui = setupUI([[
 Panel
 
-  height: 20
+  height: 17
 
   Button
     id: editZoom
@@ -118,7 +100,7 @@ Panel
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 20
+    height: 17
     text: - Zoom Map  -
     tooltip: Aproximar a tela
 
@@ -128,13 +110,13 @@ Panel
 
 ui.editZoom.onClick = function(widget)
 zoomIn()
-end UI.Separator()
+end compactMainSeparator()
 
   local loadPanelName = "Zoom2"
   local ui = setupUI([[
 Panel
 
-  height: 20
+  height: 17
 
   Button
     id: editZoom2
@@ -143,7 +125,7 @@ Panel
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 20
+    height: 17
     text: - Zoom Map  -
     tooltip: Afastar a tela
 
@@ -153,7 +135,7 @@ Panel
 
 ui.editZoom2.onClick = function(widget)
 zoomOut()
-end UI.Separator()
+end compactMainSeparator()
 
 
 
@@ -224,15 +206,15 @@ macro(1000, "Abrir Bag Principal", function()
 
 end)
 
-UI.Separator()
+compactMainSeparator()
 
 local mkPanelname = "monsterKill"
 if not storage[mkPanelname] then storage[mkPanelname] = { min = false } end
 
 local monsterKill = setupUI([[
 Panel
-  margin-top:2
-  height: 115
+  margin-top: 1
+  height: 90
   Button
     id: resetList
     anchors.left: parent.left
@@ -272,8 +254,8 @@ Panel
     anchors.top: showList.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 5
-    height: 88
+    margin-top: 3
+    height: 64
     padding: 3
     vertical-scrollbar: mkScroll
     layout:
@@ -299,7 +281,7 @@ local function toggleWin(load)
     monsterKill.showList:setText("+")
     monsterKill.showList:setColor("green")
   else
-    monsterKill:setHeight(115)
+    monsterKill:setHeight(90)
     monsterKill.showList:setText("-")
     monsterKill.showList:setColor("red")
   end
@@ -356,7 +338,7 @@ refreshMK()
 toggleWin(storage[mkPanelname].min)
 
 monsterKill.showList.onClick = function(widget)
-  storage[mkPanelname].min = (monsterKill:getHeight() == 115)
+  storage[mkPanelname].min = not storage[mkPanelname].min
   toggleWin(storage[mkPanelname].min)
 end
 
@@ -405,7 +387,7 @@ function getDumpAllKills() -- test dump
   end
 end
 
-UI.Separator()
+compactMainSeparator()
 
 lblInfo= UI.Label("-- [[Combo Liderl]] --")
 lblInfo:setColor("yellow")
@@ -428,7 +410,7 @@ UI.TextEdit(storage.afkMsg or "MENSAGEM", function(widget, newText)
 storage.afkMsg = newText
 end)
 
-UI.Separator()
+compactMainSeparator()
 
 
 
