@@ -1259,7 +1259,7 @@ do
           if type(learned) == "table" then
             -- Manual values always win. Never use learning to change runtime gates.
             if merged.manaCost == nil then
-              if percentage and evidence and evidence.unit == "percent" then
+              if percentage and evidence and evidence.unit == "percent" and evidence.source == "calibration" then
                 merged.manaCost = evidence.manaPercent
               elseif not percentage and (not evidence or evidence.unit ~= "percent") then
                 merged.manaCost = learned.manaCost
