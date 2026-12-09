@@ -1315,7 +1315,7 @@ end
 -- Passive Combo learning, independently optional and never auto-started.
 do
     local ok, err = pcall(function()
-        local engine, why = lbLoadModule("/vBot/combo_analyzer.lua", "comboAnalyzer", "new")
+        local engine, why = lbLoadModule("/vBot/combo_percent.lua", "comboPercent", "new")
         assert(engine, why)
         local adapter, adapterError = lbLoadModule("/vBot/combo_telemetry.lua", "comboTelemetry", "install")
         assert(adapter, adapterError)
