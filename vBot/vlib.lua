@@ -1329,8 +1329,10 @@ do
 end
 
 
--- Passive Combo learning, independently optional and never auto-started.
-do
+-- Legacy Combo learning is not installed unless explicitly requested.
+Lancelloth.ComboAnalyzer = nil
+Lancelloth.loadErrors.ComboAnalyzer = nil
+if storage.lancellothLegacyComboLab == true then
     local ok, err = pcall(function()
         local engine, why = lbLoadModule("/vBot/combo_percent.lua", "comboPercent", "new")
         assert(engine, why)

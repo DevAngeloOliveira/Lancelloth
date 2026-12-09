@@ -1,4 +1,4 @@
--- Isolated UI boundary test: the Tools tab only exposes Combo Lab fallbacks.
+-- Legacy Combo Lab fallbacks require explicit opt-in.
 local checks=0
 local function eq(a,b) assert(a==b,tostring(a)..' ~= '..tostring(b));checks=checks+1 end
 local buttons,inputs,messages,labels,separators={},{},{},{},0
@@ -9,6 +9,7 @@ UI={Separator=function() separators=separators+1 end,Label=function(label) label
 modules={corelib={displayInfoBox=function(_,message) messages[#messages+1]=message end}}
 local meta={range=4,kind='attack',cooldownMs=500}
 local options,savedMeta
+storage={}
 Lancelloth={ComboLabReady=true,
   Combo={plan=function(o) options=o;calls.plan=calls.plan+1;return {{time=0,spell='one',mana=o.mana},{time=1000}} end},
   Spells={get=function(spell) eq(spell,'spell');local r={};for k,v in pairs(meta) do r[k]=v end;return r end,
@@ -16,6 +17,9 @@ Lancelloth={ComboLabReady=true,
 dofile('vBot/tools.lua')
 eq(next(buttons),nil);eq(#inputs,0);eq(#labels,0);eq(separators,0)
 Lancelloth.ComboLabReady=false
+dofile('vBot/tools.lua')
+eq(next(buttons),nil);eq(#inputs,0);eq(#labels,0);eq(separators,0)
+storage.lancellothLegacyComboLab=true
 dofile('vBot/tools.lua')
 local function click(title) assert(buttons[title],title)() end
 local function input(i,s) inputs[i](nil,s) end
