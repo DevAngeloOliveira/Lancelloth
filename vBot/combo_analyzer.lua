@@ -35,6 +35,9 @@ function M.new(storage)
         or type(b.group)~="table" or type(b.groupCd)~="table" then discarded=discarded+1;return end
     -- Require an individual cooldown event as additional evidence for mana.
     if p.cd and not p.cdBad then
+      if b.icon~=p.icon then
+        b.icon=p.icon;b.mana={};b.cd={};b.group={};b.groupCd={}
+      end
       append(b.cd,p.cd)
       if p.groupBad then
         append(b.group,false);append(b.groupCd,false)
@@ -50,6 +53,7 @@ function M.new(storage)
   function A.sync(identity,t)
     if not identity or not finite(t) or scope~=identity or (clock and t<clock) then
       running,pending,quiet=false,nil,0
+      bucket,persisted,discarded={},false,0
       scope=identity
     end
     clock=finite(t) and t or nil
@@ -128,7 +132,7 @@ function M.new(storage)
       local g=b.group[1];local same=true
       for i=2,#b.group do if b.group[i]~=g then same=false end end
       local d,c=stable(b.groupCd)
-      if same and d and c==#b.group then meta.group,meta.groupCooldownMs=g,d end
+      if same and g:match("^icon:%d+$") and d and c==#b.group then meta.group,meta.groupCooldownMs=g,d end
     end
     -- Without a stable group observation, keep individual duration visible
     -- in diagnostics but do not fill the planner's cooldown metadata.
