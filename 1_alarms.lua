@@ -108,58 +108,55 @@ if rootWidget then
   end
 
   onTextMessage(function(mode, text)
-    if storage[alarmsPanelName].enabled and storage[alarmsPanelName].playerAttack and mode == 16 and string.match(text, "hitpoints due to an attack") and not string.match(text, "hitpoints due to an attack by a ") then
+    if storage[alarmsPanelName].enabled and storage[alarmsPanelName].playerAttack and mode == 16 and type(text) == "string" and string.match(text, "hitpoints due to an attack") and not string.match(text, "hitpoints due to an attack by a ") then
       playSound("/sounds/Player_Attack.ogg")
     end
   end)
 
   macro(100, function()
-    if not storage[alarmsPanelName].enabled then
+    local cfg = storage[alarmsPanelName]
+    if not cfg.enabled then return end
+    if not player or (g_game.isOnline and not g_game.isOnline()) then return end
+
+    -- Share a single spectator snapshot, retaining player > creature > HP > MP priority.
+    local playerFound, creatureFound = false, false
+    if cfg.playerDetected or cfg.creatureDetected then
+      local x, y = posx(), posy()
+      local ownName = cfg.playerDetected and name() or nil
+      for _, spec in ipairs(getSpectators()) do
+        local isPlayer = spec:isPlayer()
+        local checkPlayer = cfg.playerDetected and isPlayer and spec:getName() ~= ownName
+        local checkCreature = cfg.creatureDetected and not isPlayer and not creatureFound
+        if checkPlayer or checkCreature then
+          local p = spec:getPosition()
+          if p and math.max(math.abs(x-p.x), math.abs(y-p.y)) <= 8 then
+            if checkPlayer then playerFound = true; break end
+            creatureFound = true
+            if not cfg.playerDetected then break end
+          end
+        end
+      end
+    end
+    if playerFound then
+      playSound("/sounds/Player_Detected.ogg")
+      delay(1500)
+      if cfg.playerDetectedLogout then modules.game_interface.tryLogout(false) end
       return
     end
-    if storage[alarmsPanelName].playerDetected then
-      for _, spec in ipairs(getSpectators()) do
-        if spec:isPlayer() and spec:getName() ~= name() then
-          specPos = spec:getPosition()
-          if math.max(math.abs(posx()-specPos.x), math.abs(posy()-specPos.y)) <= 8 then
-            playSound("/sounds/Player_Detected.ogg")
-            delay(1500)
-            if storage[alarmsPanelName].playerDetectedLogout then
-              modules.game_interface.tryLogout(false)
-            end
-            return
-          end
-        end
-      end
+    if creatureFound then
+      playSound("/sounds/Creature_Detected.ogg")
+      delay(1500)
+      return
     end
-
-    if storage[alarmsPanelName].creatureDetected then
-      for _, spec in ipairs(getSpectators()) do
-        if not spec:isPlayer()then
-          specPos = spec:getPosition()
-          if math.max(math.abs(posx()-specPos.x), math.abs(posy()-specPos.y)) <= 8 then
-            playSound("/sounds/Creature_Detected.ogg")
-            delay(1500)
-            return
-          end
-        end
-      end
+    if cfg.healthBelow and hppercent() <= cfg.healthValue then
+      playSound("/sounds/Low_Health.ogg")
+      delay(1500)
+      return
     end
-
-    if storage[alarmsPanelName].healthBelow then
-      if hppercent() <= storage[alarmsPanelName].healthValue then
-        playSound("/sounds/Low_Health.ogg")
-        delay(1500)
-        return
-      end
-    end
-
-    if storage[alarmsPanelName].manaBelow then
-      if manapercent() <= storage[alarmsPanelName].manaValue then
-        playSound("/sounds/Low_Mana.ogg")
-        delay(1500)
-        return
-      end
+    if cfg.manaBelow and manapercent() <= cfg.manaValue then
+      playSound("/sounds/Low_Mana.ogg")
+      delay(1500)
+      return
     end
   end)
 
