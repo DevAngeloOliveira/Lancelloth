@@ -1,5 +1,5 @@
 -- Native movable HUD shortcuts. Reuse the current windows and CaveBot API.
--- addIcon persists individual positions; Ctrl+drag moves a shortcut.
+-- addIcon owns movement bounds, anchors and persistence; left drag starts without Ctrl.
 local function openWindow(window)
   if not window then return false end
   window:show()
@@ -44,7 +44,7 @@ if interface and type(interface.getMapPanel) == "function" then
 end
 local function register(index, entry)
   local x = math.max(0, math.min(1, 0.5 + (index - (#shortcuts + 1) / 2) * spacing))
-  local widget, lastState
+  local widget, lastState, dragged
   local function refresh()
     if not widget or not widget.text then return end
     local state = caveState()
@@ -58,12 +58,30 @@ local function register(index, entry)
   end
   widget = addIcon(entry.id, {item=2137, text=entry.text, x=x, y=0.085,
     switchable=false, movable=true}, function()
-    -- Moving an icon must never also start or stop CaveBot.
-    local keyboard = modules and modules.corelib and modules.corelib.g_keyboard or g_keyboard
-    if keyboard and keyboard.isCtrlPressed and keyboard.isCtrlPressed() then return end
+    -- Suppress release clicks after a drag, even on forks with different dispatch.
+    if dragged or (widget and widget:isDragging()) then return end
     if not entry.action() then warn("Lancelloth: atalho indisponivel: " .. entry.text) end
     if entry.toggle then refresh() end
   end)
+  if widget then
+    -- Keep native onDragMove/onDragLeave; they clamp and persist _icons[id].
+    if type(widget.onDragMove) == "function" and type(widget.onDragLeave) == "function" then
+      local previousPress = widget.onMousePress
+      widget.onMousePress = function(w, pos, button)
+        if button == MouseLeftButton then dragged = false end
+        if type(previousPress) == "function" then return previousPress(w, pos, button) end
+        return false
+      end
+      widget.onDragEnter = function(w, pos)
+        w:breakAnchors()
+        w.movingReference = {x=pos.x-w:getX(), y=pos.y-w:getY()}
+        dragged = true
+        return true
+      end
+    else
+      warn("Lancelloth: drag nativo indisponivel: " .. entry.text)
+    end
+  end
   if widget and widget.text and type(widget.text.setColor) == "function" then
     widget.text:setColor(entry.color)
   end
