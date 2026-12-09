@@ -11,7 +11,8 @@ end
 local function setCave(enabled)
   local cave = CaveBot
   if not cave then return false end
-  local action = enabled and cave.setOn or cave.setOff
+  local action
+  if enabled then action = cave.setOn else action = cave.setOff end
   if type(action) ~= "function" then return false end
   action()
   return true
