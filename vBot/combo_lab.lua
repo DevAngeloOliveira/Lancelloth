@@ -221,9 +221,10 @@ LancellothComboLabWindow < MainWindow
     if not api then return "Analyzer indisponivel." end
     local status=api.status()
     local lines={"Coleta: "..(status.running and "ativa" or "parada"),
+      "Modo: "..(status.mode=="calibration" and "calibracao controlada" or "observacao passiva"),
       "Amostras: "..(status.persisted and "por mundo/personagem" or "apenas sessao"),
       "Descartes: "..status.discarded,
-      "Chakra observado em pontos percentuais (pp); estimativa.",
+      "MP calibrado: estimativa; consumo liquido nao e custo da tecnica.",
       "Dano ainda nao atribuido a tecnicas."}
     if status.error then lines[#lines+1]="Erro: "..status.error end
     local c=status.counters or {}
@@ -235,8 +236,11 @@ LancellothComboLabWindow < MainWindow
       " | itens "..(c.itemEvents or 0).." | MP "..(c.manaConflict or 0)
     lines[#lines+1]="Invalidas: "..(c.invalidated or 0).." | sem evidencia: "..(c.noEvidence or 0)
     lines[#lines+1]="Janela: "..tostring(status.windowMs or "?").." ms"
+    lines[#lines+1]="Calibradas: "..(c.manaSamples or 0).." | rejeitadas: "..(c.calibrationRejected or 0)
+    lines[#lines+1]="Quedas sem cast associado: "..(c.unassociatedDrops or 0)
+    lines[#lines+1]="Contexto: HP "..(c.healthEvents or 0).." | estados "..(c.statesEvents or 0).." | alvo "..(c.targetEvents or 0)
     local unavailable={}
-    for _,name in ipairs({"echo","mana","cooldown","group","use","useWith"}) do
+    for _,name in ipairs({"echo","mana","cooldown","group","use","useWith","health","states","target","text"}) do
       if not status.capabilities[name] then unavailable[#unavailable+1]=name end
     end
     if #unavailable>0 then lines[#lines+1]="Callbacks ausentes: "..table.concat(unavailable,", ") end
@@ -252,9 +256,14 @@ LancellothComboLabWindow < MainWindow
               " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?").." ("..tostring(n.cooldown or 0)..")"..
               " ms | grupo "..tostring(m.group or "?").." / "..tostring(m.groupCooldownMs or "?")
             if n.observedIntervalMs then lines[#lines+1]="  Intervalo observado: "..n.observedIntervalMs.." ms (nao e CD)." end
-            if n.tentativeMana or (n.tentativeCount or 0)>0 then
-              lines[#lines+1]="  MP preliminar: "..tostring(n.tentativeMana or "?").." ("..tostring(n.tentativeCount).."); nao usado na otimizacao."
+            lines[#lines+1]="  Fonte MP: "..(n.source or "desconhecida").." | minimo "..tostring(status.calibrationMinimum or "?").." amostras."
+            if (n.netCount or 0)>0 then
+              lines[#lines+1]="  Liquido na janela: "..tostring(n.netMana or "?").." pp ("..n.netCount.."); nao usado como custo."
             end
+            local reasons={}
+            for reason,total in pairs(n.rejected or {}) do reasons[#reasons+1]=reason..": "..total end
+            table.sort(reasons)
+            if #reasons>0 then lines[#lines+1]="  Rejeicoes: "..table.concat(reasons,", ") end
           end
         end
       end
@@ -266,13 +275,20 @@ LancellothComboLabWindow < MainWindow
     if not analyzerWindow then
       analyzerWindow=window("Combo Analyzer")
       local body=analyzerWindow.body
-      UI.Label("Observa Combo/UP enquanto voce joga.",body)
-      UI.Label("Sem casts extras; 3 amostras consistentes.",body)
-      button(body,"Iniciar aprendizado",function()
+      UI.Label("Observacao passiva: consumo liquido da hunt.",body)
+      UI.Label("Calibracao: sem drain, Mystic ou outras magias.",body)
+      UI.Label("Nenhum cast extra; custo exige 5 amostras limpas.",body)
+      button(body,"Observar combate",function()
         local api=Lancelloth and Lancelloth.ComboAnalyzer
         if not api then return "Analyzer indisponivel." end
-        local ok,err=api.start()
-        return ok and "Coleta iniciada. Use o Combo normalmente." or tostring(err)
+        local ok,err=api.start("passive")
+        return ok and "Observacao iniciada. Use o Combo normalmente." or tostring(err)
+      end)
+      button(body,"Calibrar em ambiente seguro",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api then return "Analyzer indisponivel." end
+        local ok,err=api.start("calibration")
+        return ok and "Calibracao ativa. Use Combo/UP em ambiente sem drain, Mystic, potions ou outros casts. Nao alteramos suas automacoes." or tostring(err)
       end)
       button(body,"Parar aprendizado",function()
         local api=Lancelloth and Lancelloth.ComboAnalyzer
@@ -280,6 +296,18 @@ LancellothComboLabWindow < MainWindow
         return "Analyzer indisponivel."
       end)
       button(body,"Consultar tecnicas aprendidas",analyzerReport)
+      button(body,"Diagnostico de fontes",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api then return "Analyzer indisponivel." end
+        local status=api.status()
+        local lines={"Eventos recebidos desde a instalacao do adaptador.",
+          "Disponivel nao significa que o servidor envia eventos."}
+        for _,name in ipairs({"echo","mana","cooldown","group","health","states","target","text","use","useWith"}) do
+          lines[#lines+1]=name..": "..(status.capabilities[name] and "disponivel" or "ausente")..
+            " | recebidos "..tostring((status.received or {})[name] or 0)
+        end
+        return table.concat(lines,"\n")
+      end)
     end
     show(analyzerWindow)
   end)
