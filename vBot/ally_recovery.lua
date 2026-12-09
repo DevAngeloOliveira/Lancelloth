@@ -52,4 +52,7 @@ function M.select(cfg,state,candidates,runtime)
   end
   return nil,'no_eligible_action'
 end
+-- OTCv8's script loader may discard the chunk return value.
+Lancelloth = Lancelloth or {}
+Lancelloth.allyRecovery = M
 return M
