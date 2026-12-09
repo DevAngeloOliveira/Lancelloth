@@ -14,12 +14,12 @@ local function clone(t)
   for k,v in pairs(t or {}) do out[k] = v end
   return out
 end
-local numeric = {manaCost=true,cooldownMs=true,groupCooldownMs=true,range=true,expectedDamage=true}
+local numeric = {manaCost=true,manaCostPercent=true,cooldownMs=true,groupCooldownMs=true,range=true,expectedDamage=true}
 function M.validate(meta)
   if type(meta) ~= "table" then return false, "metadata must be a table" end
   for k,v in pairs(meta) do
     if numeric[k] then
-      if not finite(v) or v < 0 then return false, "invalid "..k end
+      if not finite(v) or v < 0 or (k=="manaCostPercent" and v>100) then return false, "invalid "..k end
     elseif k == "group" or k == "kind" then
       if not key(v) then return false, "invalid "..k end
     else
