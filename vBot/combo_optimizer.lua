@@ -18,7 +18,13 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
     local v=opts[name]
     if v~=nil and (not finite(v) or v<0) then return nil, "invalid "..name end
   end
-  local eligible, metadata, unknown = {}, {}, {}
+  local reserve=opts.reserveMana
+  if reserve==nil then reserve=0 end
+  if not finite(reserve) or reserve<0 or (opts.manaUnit=="percent" and (reserve>100 or (opts.mana and opts.mana>100))) then
+    return nil,"invalid chakra reserve"
+  end
+  if reserve>0 and not finite(opts.mana) then return nil,"initial chakra required for reserve" end
+  local eligible, metadata, unknown, evidenceBySpell = {}, {}, {}, {}
   local completeMana, completeCd, completeDamage = true, true, true
   for _, e in ipairs(entries) do
     if type(e) == "table" and e.enabled == true and (e.originz == "COMBO"
@@ -30,6 +36,7 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
         if not meta and err == "world and character required" then meta = {} end
         if type(meta) ~= "table" then return nil, err or "metadata unavailable" end
         metadata[k] = meta
+        evidenceBySpell[k] = evidence
         local missing = {}
         if not finite(meta.manaCost) then completeMana=false;missing[#missing+1]="chakra" end
         if not finite(meta.cooldownMs) or (meta.group and not finite(meta.groupCooldownMs)) then
@@ -82,6 +89,7 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
   end
   local results={}
   local reliable=completeMana and completeCd and finite(opts.mana)
+  local reserveShortfall=finite(opts.mana) and opts.mana<reserve
   for _,candidate in ipairs(orders) do
     local rows,err=planner(candidate.entries,opts,metadata)
     if not rows then return nil,err end
@@ -107,23 +115,26 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
   end
   local objective=completeDamage and "damage" or "casts"
   local beamNote
-  if reliable and optimize and type(beamSearch)=="function" then
+  if reliable and not reserveShortfall and optimize and type(beamSearch)=="function" then
     local ok,candidate,why=pcall(beamSearch,eligible,opts,metadata,objective)
     if ok and type(candidate)=="table" then results[#results+1]=candidate
     else beamNote=tostring(ok and why or candidate) end
   end
   local best
-  if reliable then
-    best=1
-    for i=2,#results do
-      local a,b=results[i],results[best]
-      local scoreA=objective=="damage" and a.estimatedDamage or a.casts
-      local scoreB=objective=="damage" and b.estimatedDamage or b.casts
-      if scoreA>scoreB or (scoreA==scoreB and a.knownCost<b.knownCost) then best=i end
+  if reliable and not reserveShortfall then
+    for i,a in ipairs(results) do
+      local safe=reserve==0 or (finite(a.remainingMana) and a.remainingMana>=reserve)
+      if safe then
+        local b=best and results[best]
+        local scoreA=objective=="damage" and a.estimatedDamage or a.casts
+        local scoreB=b and (objective=="damage" and b.estimatedDamage or b.casts)
+        if not b or scoreA>scoreB or (scoreA==scoreB and a.knownCost<b.knownCost) then best=i end
+      end
     end
   end
   return {results=results,best=best,objective=objective,unknown=unknown,reliable=reliable,
-    completeDamage=completeDamage,completeMana=completeMana,completeCd=completeCd,beamNote=beamNote}
+    completeDamage=completeDamage,completeMana=completeMana,completeCd=completeCd,beamNote=beamNote,
+    reserveMana=reserve,reserveShortfall=reserveShortfall,evidence=evidenceBySpell}
 end
 Lancelloth=Lancelloth or {}
 Lancelloth.comboOptimizer=M
