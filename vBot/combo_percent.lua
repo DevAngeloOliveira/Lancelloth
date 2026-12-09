@@ -15,7 +15,7 @@ local function estimate(t,tolerance,min,signed)
   local a={};for i=1,n do if not finite(t[i]) or (not signed and t[i]<0) then return nil,n end;a[i]=t[i] end
   table.sort(a);if tolerance and a[n]-a[1]>tolerance then return nil,n end
   local mid=(a[math.floor((n+1)/2)]+a[math.ceil((n+1)/2)])/2
-  return math.floor(mid*100+0.5)/100,n
+  return math.floor(mid*100+0.5)/100,n,a[n]-a[1]
 end
 function M.new(storage)
   local A,scope,clock,running,pending,quiet={},nil,nil,false,nil,0
@@ -203,7 +203,7 @@ function M.new(storage)
   function A.get(spell)
     local b=bucket[key(spell) or ''];local m,e={}, {unit='percent'}
     if type(b)~='table' then return m,e end
-    e.manaPercent,e.mana=estimate(b.mp,1,CAL_MIN)
+    e.manaPercent,e.mana,e.manaDispersion=estimate(b.mp,1,CAL_MIN)
     e.source=e.manaPercent and 'calibration' or 'unknown'
     e.netMana,e.netCount=estimate(b.net,nil,1,true)
     e.rejected={};for reason,n in pairs(b.rejected or {}) do e.rejected[reason]=n end
