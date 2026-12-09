@@ -1240,19 +1240,31 @@ do
       if not entries then return nil, err end
       local registry = Lancelloth.spellRegistry
       if not registry or not registry.plan then return nil, "spell planner unavailable" end
+      local percentage = type(options) == "table" and options.manaUnit == "percent"
+      if percentage and type(options.mana) == "number" and options.mana > 100 then
+        return nil, "chakra percentual deve estar entre 0 e 100"
+      end
       local function simulationMeta(spell)
         local manual, why = getMeta(spell)
         if not manual and why == "world and character required" then manual = {} end
         if not manual then return nil, why end
         local merged = {}
         for k,v in pairs(manual) do merged[k] = v end
+        if percentage then merged.manaCost = manual.manaCostPercent end
+        merged.manaCostPercent = nil
         local learner = Lancelloth.ComboAnalyzer
         local uncertainty = {}
         if learner then
           local learned, evidence = learner.get(spell)
           if type(learned) == "table" then
             -- Manual values always win. Never use learning to change runtime gates.
-            if merged.manaCost == nil then merged.manaCost = learned.manaCost end
+            if merged.manaCost == nil then
+              if percentage and evidence and evidence.unit == "percent" then
+                merged.manaCost = evidence.manaPercent
+              elseif not percentage and (not evidence or evidence.unit ~= "percent") then
+                merged.manaCost = learned.manaCost
+              end
+            end
             if merged.cooldownMs == nil and evidence then
               merged.cooldownMs = evidence.individualCooldown
               if merged.cooldownMs and not merged.group and not learned.group then
@@ -1277,9 +1289,9 @@ do
       end,
       compare = Lancelloth.Combo.compare,
       scenario = function()
-        local s = {intervalMs=comboDelay, monsters=0}
+        local s = {intervalMs=comboDelay, monsters=0, manaUnit="percent"}
         if player and (not g_game.isOnline or g_game.isOnline()) then
-          local ok, value = pcall(mana)
+          local ok, value = pcall(manapercent)
           if ok and type(value) == "number" then s.mana = value end
           ok, value = pcall(function()
             return comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
