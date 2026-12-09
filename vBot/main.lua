@@ -305,20 +305,11 @@ local function toggleWin(load)
   end
 end
 
-function refreshMK()
-  if #lbls > 0 and (#killList == #lbls) then
-    local i = 1
-    for k, v in pairs(killList) do
-      lbls[i].name:setText(k .. ':')
-      lbls[i].count:setText("x"..v)
-      i = i + 1
-    end
-  else
-    for _, child in pairs(monsterKill.content:getChildren()) do
-      child:destroy()
-    end
-    for k, v in pairs(killList) do
-      lbls[k] = g_ui.loadUIFromString([[
+local displayedCounts = {}
+local function renderKillRow(k, v)
+  local row = lbls[k]
+  if not row then
+    row = g_ui.loadUIFromString([[
 Panel
   height: 16
   margin-left: 2
@@ -343,12 +334,23 @@ Panel
     font: verdana-11px-bold
 
 ]], monsterKill.content)
-      if lbls[k] then
-        lbls[k].name:setText(k .. ':')
-        lbls[k].count:setText("x"..v)
-      end
+    if not row then return end
+    lbls[k] = row
+    row.name:setText(k .. ':')
+  end
+  if displayedCounts[k] ~= v then
+    row.count:setText("x"..v)
+    displayedCounts[k] = v
+  end
+end
+function refreshMK()
+  for k, row in pairs(lbls) do
+    if killList[k] == nil then
+      row:destroy()
+      lbls[k], displayedCounts[k] = nil, nil
     end
   end
+  for k, v in pairs(killList) do renderKillRow(k, v) end
 end
 refreshMK()
 toggleWin(storage[mkPanelname].min)
@@ -364,17 +366,17 @@ monsterKill.resetList.onClick = function(widget)
 end
 
 function checkKill(mode, text)
-  local mobName = nil
+  if type(text) ~= "string" then return end
   local reg = { "Loot of a (.*):", "Loot of an (.*):", "Loot of the (.*):","Loot of (.*):"}
   for x = 1, #reg do
-    _, _, mobName = string.find(text, reg[x])
+    local mobName = text:match(reg[x])
     if mobName then
       if killList[mobName] then
         killList[mobName] = killList[mobName] + 1
       else
         killList[mobName] = 1
       end
-      refreshMK()
+      renderKillRow(mobName, killList[mobName])
       break
     end
   end
