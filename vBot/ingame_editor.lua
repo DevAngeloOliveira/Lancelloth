@@ -1245,20 +1245,24 @@ do
         local merged = {}
         for k,v in pairs(manual) do merged[k] = v end
         local learner = Lancelloth.ComboAnalyzer
+        local uncertainty = {}
         if learner then
-          local learned = learner.get(spell)
+          local learned, evidence = learner.get(spell)
           if type(learned) == "table" then
-            -- Manual values always win. Do not mix incompatible group IDs.
+            -- Manual values always win. Never use learning to change runtime gates.
             if merged.manaCost == nil then merged.manaCost = learned.manaCost end
-            if merged.cooldownMs == nil and merged.group == nil and learned.group then
-              merged.cooldownMs = learned.cooldownMs
+            if merged.cooldownMs == nil and evidence then
+              merged.cooldownMs = evidence.individualCooldown
+              if merged.cooldownMs and not merged.group and not learned.group then
+                uncertainty.groupUnknown = true
+              end
             end
             if merged.group == nil and merged.groupCooldownMs == nil and learned.group then
               merged.group, merged.groupCooldownMs = learned.group, learned.groupCooldownMs
             end
           end
         end
-        return merged
+        return merged, nil, uncertainty
       end
       return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true)
     end
