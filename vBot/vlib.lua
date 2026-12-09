@@ -9,10 +9,24 @@ vBot.isUsingPotion = false
 vBot.isUsing = false
 vBot.customCooldowns = {}
 
+-- Optional spell coordination. The client loader may discard return values.
+-- Resolve a module from its explicit publication when this happens.
+Lancelloth = Lancelloth or {}
+Lancelloth.loadErrors = Lancelloth.loadErrors or {}
+local function lbLoadModule(path, key, method)
+    local ok, value = pcall(dofile, path)
+    if not ok then return nil, tostring(value) end
+    local mod = type(value) == "table" and value or Lancelloth[key]
+    if type(mod) ~= "table" or type(mod[method]) ~= "function" then
+        return nil, path .. ": module not published (" .. key .. "." .. method .. ")"
+    end
+    return mod
+end
+
 -- Optional spell coordination. Missing module keeps the original client flow.
 do
-    local ok, mod = pcall(dofile, "/vBot/spell_registry.lua")
-    if ok and type(mod) == "table" and type(mod.new) == "function" then
+    local mod, loadError = lbLoadModule("/vBot/spell_registry.lua", "spellRegistry", "new")
+    if mod then
         Lancelloth = Lancelloth or {}
         local registry = mod.new(storage)
         local API = {}
@@ -99,6 +113,11 @@ do
                 registry.observeEcho(text, now)
             end
         end)
+        Lancelloth.loadErrors.Spells = nil
+    else
+        Lancelloth.Spells = nil
+        Lancelloth.loadErrors.Spells = loadError
+        warn("Lancelloth Spells unavailable: " .. tostring(loadError))
     end
 end
 
@@ -1270,11 +1289,21 @@ diamondArrowArea = [[
 -- Optional diagnostics and inventory coordination, independent of legacy bots.
 do
     local ok, err = pcall(function()
-        local inventory = dofile("/vBot/inventory_gate.lua")
-        local metrics = dofile("/vBot/hunt_metrics.lua")
-        local adapter = dofile("/vBot/auxiliary_runtime.lua")
-        Lancelloth = Lancelloth or {}
-        adapter.install(Lancelloth, inventory, metrics)
+        local inventory, inventoryError = lbLoadModule("/vBot/inventory_gate.lua", "inventoryGateModule", "new")
+        assert(inventory, inventoryError)
+        local metrics, metricsError = lbLoadModule("/vBot/hunt_metrics.lua", "huntMetricsModule", "new")
+        assert(metrics, metricsError)
+        local adapter, adapterError = lbLoadModule("/vBot/auxiliary_runtime.lua", "auxiliaryRuntime", "install")
+        assert(adapter, adapterError)
+        assert(adapter.install(Lancelloth, inventory, metrics), "auxiliary installation failed")
     end)
-    if not ok then warn("Lancelloth auxiliary APIs unavailable: " .. tostring(err)) end
+    if not ok then
+        Lancelloth.InventoryGate, Lancelloth.HuntMetrics = nil, nil
+        Lancelloth.loadErrors.InventoryGate = tostring(err)
+        Lancelloth.loadErrors.HuntMetrics = tostring(err)
+        warn("Lancelloth auxiliary APIs unavailable: " .. tostring(err))
+    else
+        Lancelloth.loadErrors.InventoryGate = nil
+        Lancelloth.loadErrors.HuntMetrics = nil
+    end
 end

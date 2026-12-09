@@ -125,4 +125,7 @@ function M.install(namespace, inventoryModule, metricsModule)
   end)
   return true
 end
+-- OTCv8's script loader may discard the chunk return value.
+Lancelloth = Lancelloth or {}
+Lancelloth.auxiliaryRuntime = M
 return M

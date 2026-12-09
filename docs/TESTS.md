@@ -275,3 +275,13 @@ Baseline `36e87c2199225b5c0f76487ad4981fcd917cf128`, dois commits do usuario des
 O teste de UI isola callbacks e APIs existentes, sem renderizar cliente. O teste de composicao usa motor de snapshots real e validador controlado (nao reexecuta a suite completa de recovery_engine). O teste HUD executa o bloco atual extraido, 3958 bytes ASCII, FNV-1a 3761661843 igual ao remoto; nao compila o ingame_editor.lua integral. hp.lua integra uma chamada de API de escopo, alteracao inspecionada, nao compilada integralmente. Sem screenshots nem benchmark real; contabilizar apenas reducao de chamadas redundantes demonstrada no teste. Layout, scroll, foco, modal, reconnect, cast e efeitos continuam sujeitos ao cliente. Sem alteracao de arquivos OTUI, configuracoes pessoais ou branches adicionais.
 
 A24 avancou (HUD incremental estimado); perfis compostos de duas fontes e UI minima de gerenciamento/tester/catalogo/analytics disponiveis. Troca automatica contextual, camadas dinamicas adicionais, lista de aliados independente, integracoes de eventos reais e outras pendencias do Prompt Master permanecem abertas. Aceite anterior do cliente nao se estende automaticamente a este HEAD.
+
+
+## Hotfix — APIs indisponiveis no cliente
+
+Baseline `b2325147627fa72ed0fa0189e05017b0da1304d4`. Usuario reportou "spell registry unavailable" no Combo Tester e indisponibilidade de APIs. Hipotese principal: loader do cliente executa dofile sem propagar retorno Lua, enquanto modulos antigos se publicam no namespace Lancelloth. Corrigido contrato dos seis modulos novos, vlib e consumidores em hp.lua; UI expoe diagnostico e mensagens de carga. Nao houve execucao no cliente pelo agente, portanto causa especifica ainda depende de confirmacao.
+
+- `texlua tests/loader_contract_test.lua`: PASS 13 assertions. Helper real de vlib (618 bytes, FNV-1a 2875365938 igual ao remoto), fixtures de retorno nil/true/table, falha e modulo ausente, mais modulo real recovery_profiles com retorno descartado.
+- `texlua tests/profile_composition_test.lua`: PASS 39 assertions reexecutadas.
+- `texluac -p`: PASS em recovery_profiles.lua e loader_contract_test.lua. Blobs locais conferidos: recovery_profiles.lua `037e67c732c571a07d94a5903902346176f835c8`, loader_contract_test.lua `7f12c2524218f3fa7f66341ed3b403f57706ac75`, profile_composition_test.lua `042e33f0b67d876efea59afa655e92dc45d4403e`.
+- Clone integral ainda falha por DNS. Nao houve parse integral dos arquivos de integracao nem teste visual. Atualizar main, recarregar a custom e usar Tools > Diagnostico das APIs; se falhar, preservar mensagem real e investigar VFS/ordem de carga/erro de modulo. Nenhum perfil pessoal ou OTUI alterado.
