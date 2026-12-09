@@ -1233,7 +1233,7 @@ Panel
   margin-top: 2
 
   Button
-    id: previous
+    id: profilePrevious
     anchors.left: parent.left
     anchors.top: parent.top
     width: 24
@@ -1242,7 +1242,7 @@ Panel
     color: yellow
 
   Button
-    id: next
+    id: profileNext
     anchors.right: parent.right
     anchors.top: parent.top
     width: 24
@@ -1252,8 +1252,8 @@ Panel
 
   Button
     id: current
-    anchors.left: previous.right
-    anchors.right: next.left
+    anchors.left: profilePrevious.right
+    anchors.right: profileNext.left
     anchors.top: parent.top
     margin-left: 2
     margin-right: 2
@@ -1265,7 +1265,7 @@ Panel
 ]], cmbPanel)
     local function refreshProfile()
       local index, name = profiles.current()
-      panel.current:setText(index .. " - " .. name)
+      panel.current:setText(name == ("Perfil " .. index) and name or (index .. " - " .. name))
     end
     local function ready()
       if storage[combozPanelName] ~= cfg then
@@ -1288,8 +1288,8 @@ Panel
       refreshProfile()
       refreshspellzszz()
     end
-    panel.previous.onClick = function() selectProfile(-1) end
-    panel.next.onClick = function() selectProfile(1) end
+    panel.profilePrevious.onClick = function() selectProfile(-1) end
+    panel.profileNext.onClick = function() selectProfile(1) end
     panel.current.onClick = function()
       if not ready() then return end
       local index, name = profiles.current()
