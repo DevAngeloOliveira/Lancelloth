@@ -1218,8 +1218,96 @@ function Lancelloth.Combo.entries()
   return result
 end
 
+-- Native profile selector: one existing editor, ten independently editable lists.
 do
-  Lancelloth.ComboLabReady = false
+  local success, err = pcall(function()
+    local returned = dofile("/vBot/combo_profiles.lua")
+    local model = type(returned) == "table" and returned or Lancelloth.comboProfiles
+    assert(type(model) == "table" and type(model.new) == "function", "combo profiles unavailable")
+    local cfg = storage[combozPanelName]
+    local profiles, reason = model.new(cfg)
+    assert(profiles, reason)
+    local panel = setupUI([[
+Panel
+  height: 20
+  margin-top: 2
+
+  Button
+    id: previous
+    anchors.left: parent.left
+    anchors.top: parent.top
+    width: 24
+    height: 19
+    text: <
+    color: yellow
+
+  Button
+    id: next
+    anchors.right: parent.right
+    anchors.top: parent.top
+    width: 24
+    height: 19
+    text: >
+    color: yellow
+
+  Button
+    id: current
+    anchors.left: previous.right
+    anchors.right: next.left
+    anchors.top: parent.top
+    margin-left: 2
+    margin-right: 2
+    height: 19
+    color: pink
+    font: verdana-11px-rounded
+    text: Perfil 1
+    tooltip: Clique para renomear o perfil ativo
+]], cmbPanel)
+    local function refreshProfile()
+      local index, name = profiles.current()
+      panel.current:setText(index .. " - " .. name)
+    end
+    local function ready()
+      if storage[combozPanelName] ~= cfg then
+        warn("Combo: configuracao alterada; recarregue a custom.")
+        return false
+      end
+      return true
+    end
+    local function selectProfile(delta)
+      if not ready() then return end
+      local index = profiles.current()
+      local target = ((index - 1 + delta) % 10) + 1
+      local ok, why = profiles.select(target)
+      if not ok then return warn("Combo: " .. tostring(why)) end
+      -- Cancel unsaved form edits; never carry them into another list.
+      cbCancelar()
+      combozWindow.spellzsz.spellzFormula:setText("")
+      comboIndex = 0
+      -- Keep nextComboCast and the shared spell gate intact.
+      refreshProfile()
+      refreshspellzszz()
+    end
+    panel.previous.onClick = function() selectProfile(-1) end
+    panel.next.onClick = function() selectProfile(1) end
+    panel.current.onClick = function()
+      if not ready() then return end
+      local index, name = profiles.current()
+      UI.MultilineEditorWindow(name, {title="Renomear perfil de Combo", description="Nome em uma linha (ate 32 bytes)."}, function(value)
+        if not ready() then return end
+        local ok, why = profiles.rename(index, value)
+        if not ok then return warn("Combo: " .. tostring(why)) end
+        refreshProfile()
+      end)
+    end
+    refreshProfile()
+  end)
+  if not success then warn("Combo profiles unavailable: " .. tostring(err)) end
+end
+
+-- The old analysis UI is retained only for explicit legacy opt-in.
+Lancelloth.ComboLabReady = false
+if storage.lancellothLegacyComboLab == true then
   local success, reason = pcall(function()
     local function loadModule(path, key, method)
       local returned = dofile(path)
