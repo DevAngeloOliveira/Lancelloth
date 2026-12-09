@@ -53,9 +53,10 @@ function M.new(storage)
     if correlated and not p.bad and (cd or group) then
       append(b.group,group and p.group or false);append(b.groupCd,group and p.groupCd or false)
     end
-    if p.netSeen and not p.reasons.overlap then
+    if type(b.context)~='table' then b.context={} end
+    if p.netSeen and not p.reasons.overlap and not p.reasons.invalidMana and not p.reasons.discontinuousMana then
       append(b.net,p.netDelta);count('netSamples')
-    elseif p.polled and p.drop and not p.reasons.overlap then
+    elseif not p.netSeen and p.polled and p.drop and not p.reasons.overlap then
       append(b.net,p.drop);count('polledNetSamples')
     end
     if mode=='calibration' then
@@ -72,6 +73,7 @@ function M.new(storage)
         end
       end
     end
+    for reason in pairs(p.reasons) do b.context[reason]=(b.context[reason] or 0)+1 end
     if p.echo and drop and not p.polled and not p.bad then
       local prior=last[p.spell]
       if prior and p.time>prior and p.time-prior<=60000 then append(b.intervals,p.time-prior) end
@@ -124,7 +126,7 @@ function M.new(storage)
     if not combo then quiet=t+WINDOW;return end
     local k=key(spell);if not k then return end
     pending={spell=k,time=t,baseline=percent(mp) and mp or nil,reasons={},netDelta=0}
-    if mode=='calibration' and shield~=false then mark(pending,shield==true and 'shield' or 'shieldUnknown') end
+    if shield~=false then mark(pending,shield==true and 'shield' or 'shieldUnknown') end
   end
   function A.invalidate(t)
     if not running or not finite(t) then return end
@@ -159,6 +161,8 @@ function M.new(storage)
       return
     end
     if p.lastOld==old and p.lastValue==value then return end
+    if p.lastValue and math.abs(p.lastValue-old)>0.01 then mark(p,'discontinuousMana');p.manaBad=true end
+    if not p.lastValue and p.baseline and math.abs(p.baseline-old)>1 then mark(p,'baselineMismatch') end
     p.lastOld,p.lastValue=old,value
     p.netSeen=true;p.netDelta=p.netDelta+old-value
     if value>old then mark(p,'regeneration');return end
@@ -167,7 +171,7 @@ function M.new(storage)
     if delta<=0 then return end
     if p.drop and not p.polled then
       if p.eventOld==old and p.eventValue==value then return end
-      p.manaBad=true;count('manaConflict');return
+      p.manaBad=true;mark(p,'manaConflict');count('manaConflict');return
     end
     p.drop,p.polled,p.eventOld,p.eventValue=delta,false,old,value
   end
@@ -196,6 +200,7 @@ function M.new(storage)
     e.source=e.manaPercent and 'calibration' or 'unknown'
     e.netMana,e.netCount=estimate(b.net,nil,1,true)
     e.rejected={};for reason,n in pairs(b.rejected or {}) do e.rejected[reason]=n end
+    e.context={};for reason,n in pairs(b.context or {}) do e.context[reason]=n end
     e.individualCooldown,e.cooldown=estimate(b.cd,0)
     if type(b.group)=='table' and #b.group>=MIN and #b.group<=LIMIT and type(b.group[1])=='string' then
       local same=true;local g=b.group[1]
