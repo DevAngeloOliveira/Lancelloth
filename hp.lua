@@ -2053,6 +2053,11 @@ do
       if not allowed then return false, why end
       return profiles.save(w, c, name, overwrite)
     end
+    function R.composeProfile(name, curaName, fugaName, overwrite, worldName)
+      local w, c, err = scope(worldName)
+      if err then return false, err end
+      return profiles.compose(w, c, name, curaName, fugaName, overwrite)
+    end
     function R.setActiveProfile(name, confirmed, worldName)
       local w, c, err = scope(worldName)
       if err then return false, err end

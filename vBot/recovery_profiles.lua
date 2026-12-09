@@ -124,6 +124,27 @@ function M.new(storage, validateRule)
     b.profiles[name] = value
     return true
   end
+  -- Compose two saved panels into a detached, named snapshot. No activation,
+  -- no modifications to the sources and no automatic enabling.
+  function api.compose(world, character, name, curaName, fugaName, overwrite)
+    if not nonblank(name) or not nonblank(curaName) or not nonblank(fugaName) then
+      return false, "invalid profile name"
+    end
+    local b, err = bucket(world, character, false)
+    if not b then return false, err or "profile not found" end
+    if b.profiles[name] ~= nil and overwrite ~= true then
+      return false, "profile exists; confirmation required"
+    end
+    local cura, fuga = b.profiles[curaName], b.profiles[fugaName]
+    if type(cura) ~= "table" or type(fuga) ~= "table" then
+      return false, "source profile not found or invalid"
+    end
+    local value, why = snapshot({healbot=cura.healbot, healbot2=fuga.healbot2}, validateRule)
+    if not value then return false, why end
+    for _, key in ipairs(PANELS) do value[key].enabled = false; value[key].potenabled = false end
+    b.profiles[name] = value
+    return true
+  end
   local function apply(b, value, name)
     if not allOff(storage) then return false, "disable Cura, Potion and Fuga first" end
     local before, err = snapshot(storage, validateRule)

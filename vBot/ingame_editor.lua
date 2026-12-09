@@ -2098,48 +2098,90 @@ local function attachSpellWidgetCallbacks(key)
     end
 end
 
-local TimeSpellMacro = macro(100, function() 
-    if (not ui.title:isOn()) then return; end
-
-    for index, object in pairs(TimeSpellConfig.spells) do
-      if (not object.enabled and spellsWidgets[object.spell] ~= nil) then
-          spellsWidgets[object.spell]:destroy();
-          spellsWidgets[object.spell] = nil;
-      elseif (object.enabled) then
-          if (spellsWidgets[object.spell] == nil) then
-              spellsWidgets[object.spell] = setupUI(spellWidget, modules.game_interface.getMapPanel());
-              spellsWidgets[object.spell]:setPosition({ x = object.x, y = object.y })
-              attachSpellWidgetCallbacks(object.spell);
-          end
-          
-          if (not object.totalCd or object.totalCd < now) then
-              spellsWidgets[object.spell]:setText(object.onScreen);
-              spellsWidgets[object.spell]:setColor('green');
-          elseif (object.activeCd >= now) then
-              spellsWidgets[object.spell]:setColor('yellow');
-              local timeText = formatRemainingTime(object.activeCd);
-              spellsWidgets[object.spell]:setText(object.onScreen .. ': ' .. timeText);
-          else
-              spellsWidgets[object.spell]:setColor('red');
-              local timeText = formatRemainingTime(object.totalCd);
-              spellsWidgets[object.spell]:setText(object.onScreen .. ': ' .. timeText);
-          end
-      end
+-- TimeSpell uses observed chat echoes and manually configured durations.
+-- Update widgets only when their rendered values change.
+local tsRendered, tsScope, tsClock = {}, nil, nil
+local function tsDestroy(key)
+    local widget = spellsWidgets[key]
+    if widget then widget:destroy(); spellsWidgets[key] = nil end
+    tsRendered[key] = nil
+end
+local function tsReset()
+    for key in pairs(spellsWidgets) do tsDestroy(key) end
+    tsRendered = {}
+    for _, object in pairs(TimeSpellConfig.spells or {}) do
+        if type(object) == "table" then object.activeCd, object.totalCd = 0, 0 end
     end
-end);
-
+end
+local function tsSync()
+    local scope
+    if player and (not g_game.isOnline or g_game.isOnline()) then
+        local name = player:getName()
+        local world = ""
+        if type(g_game.getWorldName) == "function" then
+            local ok, value = pcall(g_game.getWorldName)
+            if ok and type(value) == "string" then world = value end
+        end
+        if type(name) == "string" and name ~= "" then scope = #world .. ":" .. world .. name end
+    end
+    local validClock = type(now) == "number" and now == now and math.abs(now) < math.huge
+    if not validClock then scope = nil end
+    if scope ~= tsScope or (validClock and tsClock and now < tsClock) then tsReset() end
+    tsScope, tsClock = scope, validClock and now or nil
+    return scope ~= nil
+end
+local TimeSpellMacro = macro(100, function()
+    if not tsSync() then return end
+    if not ui.title:isOn() then
+        for key in pairs(spellsWidgets) do tsDestroy(key) end
+        return
+    end
+    local visible = {}
+    for _, object in pairs(TimeSpellConfig.spells or {}) do
+        if type(object) == "table" and object.enabled and type(object.spell) == "string"
+            and type(object.onScreen) == "string" then
+            local key = object.spell
+            visible[key] = true
+            local widget = spellsWidgets[key]
+            if not widget then
+                widget = setupUI(spellWidget, modules.game_interface.getMapPanel())
+                spellsWidgets[key] = widget
+                widget:setPosition({x = object.x, y = object.y})
+                attachSpellWidgetCallbacks(key)
+            end
+            local total, active = tonumber(object.totalCd) or 0, tonumber(object.activeCd) or 0
+            local text, color = object.onScreen .. " ~", "green"
+            if total > now then
+                if active > now then
+                    text, color = object.onScreen .. ": ~" .. formatRemainingTime(active), "yellow"
+                else
+                    text, color = object.onScreen .. ": ~" .. formatRemainingTime(total), "red"
+                end
+            end
+            local previous = tsRendered[key]
+            if not previous or previous.widget ~= widget then
+                widget:setText(text); widget:setColor(color)
+                tsRendered[key] = {widget=widget, text=text, color=color}
+            else
+                if previous.text ~= text then widget:setText(text); previous.text = text end
+                if previous.color ~= color then widget:setColor(color); previous.color = color end
+            end
+        end
+    end
+    for key in pairs(spellsWidgets) do if not visible[key] then tsDestroy(key) end end
+    for key in pairs(tsRendered) do if not visible[key] then tsRendered[key] = nil end end
+end)
 
 onTalk(function(name, level, mode, text, channelId, pos)
-    if not player or (name ~= player:getName()) then return; end
-    if type(text) ~= "string" then return; end
-
-    text = text:lower();
-    if (TimeSpellConfig.spells[text] == nil) then return; end
-    if (TimeSpellConfig.spells[text].activeTime > 0) then
-        TimeSpellConfig.spells[text].activeCd = now + TimeSpellConfig.spells[text].activeTime;
-    end
-    TimeSpellConfig.spells[text].totalCd = now + TimeSpellConfig.spells[text].totalTime;
-end);
+    if not tsSync() or name ~= player:getName() or type(text) ~= "string" then return end
+    local object = (TimeSpellConfig.spells or {})[text:lower()]
+    if type(object) ~= "table" then return end
+    local active, total = tonumber(object.activeTime), tonumber(object.totalTime)
+    if not active or not total or active ~= active or total ~= total
+        or active < 0 or total < 0 or total == math.huge or active == math.huge then return end
+    object.activeCd = active > 0 and now + active or 0
+    object.totalCd = now + total
+end)
 
 
 
