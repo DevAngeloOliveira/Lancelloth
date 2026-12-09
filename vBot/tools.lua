@@ -99,6 +99,18 @@ button("Restaurar anterior (2 cliques)", function()
   return result(invoke("Recovery", "restorePreviousProfile", true, worldArg()))
 end)
 
+UI.Label("Compor: novo | Cura | Fuga")
+local compositionInput = ""
+UI.TextEdit("", function(_, text) compositionInput = text; pending = nil end)
+button("Compor novo perfil", function()
+  pending = nil
+  local p = fields(compositionInput)
+  if #p ~= 3 or p[1] == "" or p[2] == "" or p[3] == "" then
+    return "Informe nome novo e dois perfis salvos, separados por |."
+  end
+  return result(invoke("Recovery", "composeProfile", p[1], p[2], p[3], false, worldArg()))
+end)
+
 UI.Separator()
 UI.Label("Combo Tester | somente simulacao")
 UI.Label("Passos | intervalo ms | monstros | mana")
