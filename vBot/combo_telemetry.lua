@@ -28,11 +28,11 @@ function M.install(namespace,engine)
     capabilities[name]=ok
   end
   register("echo",onTalk,function(name,level,mode,text)
-    if sync() and name==player:getName() then learner.echo(text,now) end
+    if sync() and type(name)=="string" and name:lower()==player:getName():lower() then learner.echo(text,now) end
   end)
   register("mana",onManaChange,function(who,value,max,old,oldMax)
     if sync() and who==player then
-      if max~=oldMax then learner.invalidate(now) else learner.mana(value,old,now) end
+      if max~=oldMax then learner.item(now) else learner.mana(value,old,now) end
     end
   end)
   register("cooldown",onSpellCooldown,function(id,duration)
@@ -41,10 +41,12 @@ function M.install(namespace,engine)
   register("group",onGroupSpellCooldown,function(id,duration)
     if sync() then learner.cooldown(id,duration,true,now) end
   end)
-  register("use",onUse,function() if sync() then learner.invalidate(now) end end)
-  register("useWith",onUseWith,function() if sync() then learner.invalidate(now) end end)
+  register("use",onUse,function() if sync() then learner.item(now) end end)
+  register("useWith",onUseWith,function() if sync() then learner.item(now) end end)
   function api.start()
-    if not capabilities.echo or not capabilities.cooldown then return false,"echo/cooldown callbacks unavailable" end
+    if not capabilities.echo and not capabilities.cooldown and not capabilities.group and not capabilities.mana then
+      return false,"no observable spell callbacks"
+    end
     local id,world,name=identity()
     lastError=nil
     return learner.start(id,now,world,name)
@@ -70,7 +72,11 @@ function M.install(namespace,engine)
     return s
   end
   macro(250,function()
-    if learner.status().running then observe(sync) end
+    if learner.status().running then
+      observe(function()
+        if sync() then learner.pollMana(mana(),now) end
+      end)
+    end
   end)
   namespace.ComboAnalyzer=api
   return true

@@ -1,6 +1,6 @@
--- Passive, bounded learning. No client actions. Observations are advisory.
+-- Passive, bounded learning. All observations are advisory; no client actions.
 local M={}
-local WINDOW, LIMIT, MIN=400,8,3
+local WINDOW,LIMIT,MIN=750,8,3
 local function finite(n) return type(n)=="number" and n==n and math.abs(n)<math.huge end
 local function key(s)
   if type(s)~="string" or #s>160 or s:find("%c") then return nil end
@@ -8,52 +8,69 @@ local function key(s)
   if s~="" then return s end
 end
 local function stable(values)
-  if type(values)~="table" or #values<MIN or #values>LIMIT then return nil,0 end
+  if type(values)~="table" or #values>LIMIT then return nil,0 end
+  local count=#values
+  if count<MIN then return nil,count end
   local first=values[1]
-  if not finite(first) or first<0 then return nil,0 end
-  for i=2,#values do if values[i]~=first then return nil,#values end end
-  return first,#values
+  if not finite(first) or first<0 then return nil,count end
+  for i=2,count do if values[i]~=first then return nil,count end end
+  return first,count
 end
 local function append(t,v)
   t[#t+1]=v
   if #t>LIMIT then table.remove(t,1) end
 end
 function M.new(storage)
-  local A, scope, clock, running, pending, quiet={},nil,nil,false,nil,0
-  local bucket, persisted, discarded={},false,0
+  local A,scope,clock,running,pending,quiet={},nil,nil,false,nil,0
+  local bucket,persisted,discarded={},false,0
+  local counters={}
+  local function count(k) counters[k]=(counters[k] or 0)+1 end
+  local function reject(k) discarded=discarded+1;count(k) end
   local function finish()
     if not pending then return end
     local p=pending;pending=nil
-    if p.bad or not p.echo then discarded=discarded+1;return end
+    if p.bad then reject("invalidated");return end
+    local cd=p.cd and not p.cdBad
+    local group=p.group and not p.groupBad
+    local drop=p.manaDrop and not p.manaBad
+    if not p.echo then count("missingEcho") end
+    if not cd then count("missingCooldown") end
+    if not group then count("missingGroup") end
+    if not drop then count("missingMana") end
+    local corroborated=p.echo or (drop and (cd or group))
     local b=bucket[p.spell]
     if not b then
-      local count=0;for _ in pairs(bucket) do count=count+1 end
-      if count>=128 then discarded=discarded+1;return end
-      b={mana={},cd={},group={},groupCd={}};bucket[p.spell]=b
+      local size=0;for _ in pairs(bucket) do size=size+1 end
+      if size>=128 then reject("catalogFull");return end
+      b={mana={},cd={},group={},groupCd={},net={}};bucket[p.spell]=b
     end
     if type(b)~="table" or type(b.mana)~="table" or type(b.cd)~="table"
-        or type(b.group)~="table" or type(b.groupCd)~="table" then discarded=discarded+1;return end
-    -- Require an individual cooldown event as additional evidence for mana.
-    if p.cd and not p.cdBad then
-      if b.icon~=p.icon then
-        b.icon=p.icon;b.mana={};b.cd={};b.group={};b.groupCd={}
-      end
-      append(b.cd,p.cd)
-      if p.groupBad then
-        append(b.group,false);append(b.groupCd,false)
-      elseif p.group then
-        append(b.group,p.group);append(b.groupCd,p.groupCd)
-      else
-        -- Absence of an event is not evidence of zero shared cooldown.
-        append(b.group,false);append(b.groupCd,false)
-      end
-      if p.manaDrop and not p.manaBad then append(b.mana,p.manaDrop) end
-    else discarded=discarded+1 end
+        or type(b.group)~="table" or type(b.groupCd)~="table" then reject("invalidBucket");return end
+    if b.net==nil then b.net={} end
+    if type(b.net)~="table" then reject("invalidBucket");return end
+    if cd and corroborated and b.icon~=p.icon then
+      local hadIcon=b.icon~=nil
+      b.icon=p.icon;b.cd={};b.group={};b.groupCd={}
+      -- Preserve pre-existing mana observations if no icon had been learned.
+      if hadIcon then b.mana={};b.net={} end
+    end
+    local accepted=false
+    if cd and corroborated then append(b.cd,p.cd);count("cooldownSamples");accepted=true end
+    if corroborated and (cd or group) then
+      append(b.group,group and p.group or false)
+      append(b.groupCd,group and p.groupCd or false)
+      if group then count("groupSamples");accepted=true end
+    end
+    if drop then
+      if corroborated then append(b.mana,p.manaDrop);count("manaSamples");accepted=true
+      else append(b.net,p.manaDrop);count("tentativeMana");accepted=true end
+    end
+    if accepted then count("accepted") else reject("noEvidence") end
   end
   function A.sync(identity,t)
     if not identity or not finite(t) or scope~=identity or (clock and t<clock) then
       running,pending,quiet=false,nil,0
-      bucket,persisted,discarded={},false,0
+      bucket,persisted,discarded,counters={},false,0,{}
       scope=identity
     end
     clock=finite(t) and t or nil
@@ -63,7 +80,7 @@ function M.new(storage)
   function A.start(identity,t,world,character)
     if not identity or not finite(t) then return false,"offline" end
     if A.sync(identity,t) then return true end
-    bucket,persisted,discarded={},false,0
+    bucket,persisted,discarded,counters={},false,0,{}
     if key(world) and key(character) then
       local root=storage.lancellothLearnedSpells
       if root==nil then root={version=1,scopes={}};storage.lancellothLearnedSpells=root end
@@ -81,9 +98,13 @@ function M.new(storage)
   function A.attempt(spell,source,t,mp)
     if not running or not finite(t) then return end
     if pending and t>pending.time+WINDOW then finish() end
-    if pending then pending=nil;discarded=discarded+1;quiet=t+WINDOW;return end
-    if t<quiet then quiet=t+WINDOW;return end
-    if source~="combo" and source~="combo_up" then quiet=t+WINDOW;return end
+    local isCombo=source=="combo" or source=="combo_up"
+    if isCombo then count("attempts") end
+    if pending then
+      pending=nil;reject("overlap");quiet=t+WINDOW;return
+    end
+    if t<quiet then if isCombo then count("quietSkipped") end;return end
+    if not isCombo then quiet=t+WINDOW;return end
     local k=key(spell)
     if not k then return end
     pending={spell=k,time=t,baseline=finite(mp) and mp or nil}
@@ -98,21 +119,48 @@ function M.new(storage)
     return pending
   end
   function A.echo(spell,t)
-    local p=current(t)
-    if p and key(spell)==p.spell and not p.echo then p.echo=true
-    else A.invalidate(t) end
-  end
-  function A.mana(value,old,t)
+    if not running then return end
     local p=current(t)
     if not p then return end
-    if p.manaDrop or not finite(value) or not finite(old) or old~=p.baseline or value<0 or old<=value then
-      p.manaBad=true;return
+    if key(spell)==p.spell then
+      if not p.echo then count("matchedEcho") end
+      p.echo=true
+    else p.bad=true;count("otherEcho") end
+  end
+  function A.item(t)
+    if not running then return end
+    count("itemEvents")
+    local p=current(t)
+    if p then p.manaBad=true end
+  end
+  function A.mana(value,old,t)
+    if not running then return end
+    count("manaEvents")
+    local p=current(t)
+    if not p then return end
+    if value==old then return end
+    if not finite(value) or not finite(old) or value<0 or old<=value
+        or old~=p.baseline or (p.manaDrop and not p.polled) then
+      p.manaBad=true;count("manaConflict");return
     end
-    p.manaDrop=old-value
+    p.manaDrop=old-value;p.polled=false
+  end
+  function A.pollMana(value,t)
+    local p=current(t)
+    if not p or not finite(value) or not finite(p.baseline) or value<0 or p.manaBad then return end
+    if value>p.baseline then p.manaBad=true;return end
+    if p.manaDrop then
+      if value~=p.baseline-p.manaDrop then p.manaBad=true end
+    elseif value<p.baseline then p.manaDrop=p.baseline-value;p.polled=true;count("polledDrops") end
   end
   function A.cooldown(id,duration,isGroup,t)
+    if not running then return end
+    count(isGroup and "groupEvents" or "cooldownEvents")
     local p=current(t)
-    if not p or not finite(id) or id<0 or id%1~=0 or not finite(duration) or duration<=0 or duration>3600000 then return end
+    if not p then return end
+    if not finite(id) or id<0 or id%1~=0 or not finite(duration) or duration<=0 or duration>3600000 then
+      count("invalidCooldown");return
+    end
     if isGroup then
       local g="icon:"..id
       if p.group and (p.group~=g or p.groupCd~=duration) then p.groupBad=true end
@@ -128,20 +176,20 @@ function M.new(storage)
     local meta,n={},{}
     meta.manaCost,n.mana=stable(b.mana)
     meta.cooldownMs,n.cooldown=stable(b.cd)
+    n.tentativeMana,n.tentativeCount=stable(b.net)
     if type(b.group)=="table" and #b.group>=MIN and #b.group<=LIMIT and type(b.group[1])=="string" then
       local g=b.group[1];local same=true
       for i=2,#b.group do if b.group[i]~=g then same=false end end
       local d,c=stable(b.groupCd)
       if same and g:match("^icon:%d+$") and d and c==#b.group then meta.group,meta.groupCooldownMs=g,d end
     end
-    -- Without a stable group observation, keep individual duration visible
-    -- in diagnostics but do not fill the planner's cooldown metadata.
     n.individualCooldown=meta.cooldownMs
     if not meta.group then meta.cooldownMs=nil end
     return meta,n
   end
   function A.status()
-    return {running=running,persisted=persisted,discarded=discarded}
+    local copy={};for k,v in pairs(counters) do copy[k]=v end
+    return {running=running,persisted=persisted,discarded=discarded,counters=copy,windowMs=WINDOW}
   end
   return A
 end
