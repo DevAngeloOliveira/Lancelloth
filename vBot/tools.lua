@@ -167,36 +167,3 @@ button("Salvar dados da magia", function()
 end)
 
 end
-
-UI.Separator()
-UI.Label("Hunt Analytics | local")
-button("Iniciar metricas", function() return result(invoke("HuntMetrics", "start")) end)
-button("Parar metricas", function() return result(invoke("HuntMetrics", "stop")) end)
-button("Consultar metricas", function()
-  local s, err = invoke("HuntMetrics", "snapshot")
-  if type(s) ~= "table" then return result(false, err) end
-  return table.concat({
-    "Coleta: " .. (s.running and "ativa" or "parada"),
-    "Tempo ativo (s): " .. tostring((s.activeMs or 0)/1000),
-    "XP observado: " .. tostring(s.xp or "desconhecido"),
-    "XP/h: " .. (s.xpPerHour and string.format("%.0f", s.xpPerHour) or "desconhecido"),
-    "Kills registrados: " .. tostring(s.kills or 0),
-    "Subtotal precificado: " .. tostring(s.knownBalance or 0),
-    "Kills/loot/consumo dependem de observacoes explicitas; subtotal nao e lucro total."
-  }, "\n")
-end)
-
--- Explicit report, no attempts to initialize or enable an automation.
-button("Diagnostico das APIs", function()
-  local errors = Lancelloth and Lancelloth.loadErrors or {}
-  local lines = {}
-  for _, entry in ipairs({
-    {"Recovery", "listProfiles"}, {"Combo", "plan"}, {"Spells", "get"},
-    {"HuntMetrics", "snapshot"}, {"InventoryGate", "status"}
-  }) do
-    local fn, err = api(entry[1], entry[2])
-    lines[#lines+1] = entry[1] .. ": " .. (fn and "carregada" or tostring(err))
-  end
-  if errors.FriendHealer then lines[#lines+1] = "FriendHealer: " .. tostring(errors.FriendHealer) end
-  return table.concat(lines, "\n")
-end)
