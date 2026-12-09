@@ -73,7 +73,7 @@ LancellothComboLabWindow < MainWindow
   local function show(w)
     w:show();w:raise();w:focus()
   end
-  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,areaLabel
+  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,reserveEdit,areaLabel
   local area=true
   local scenarioUnit
   local function report(r,optimized)
@@ -82,6 +82,8 @@ LancellothComboLabWindow < MainWindow
     local lines={"Simulacao local; nenhum cast enviado.",
       "Cooldowns desconhecidos podem superestimar casts; sem regeneracao.",
       scenarioUnit=="percent" and "Chakra em %, custo em pontos percentuais (estimado)." or "Chakra em unidades absolutas."}
+    lines[#lines+1]="Reserva de chakra: "..tostring(r.reserveMana or 0)..suffix.." (somente simulacao)."
+    if r.reserveShortfall then lines[#lines+1]="Chakra inicial abaixo da reserva: nenhuma tecnica executavel." end
     if #r.unknown>0 then
       lines[#lines+1]="Metadados faltantes: "..#r.unknown.." tecnica(s)."
       for i=1,math.min(#r.unknown,4) do lines[#lines+1]=r.unknown[i] end
@@ -92,11 +94,11 @@ LancellothComboLabWindow < MainWindow
       if r.best then
         lines[#lines+1]="Melhor entre candidatas: "..r.results[r.best].label
         lines[#lines+1]="Objetivo: "..(r.objective=="damage" and "dano configurado" or "quantidade de casts, nao DPS")
-      else lines[#lines+1]="Sem recomendacao: faltam chakra/cooldowns ou mana inicial." end
+      else lines[#lines+1]="Sem recomendacao: reserva insuficiente ou faltam dados de chakra/cooldown." end
       for i=1,math.min(#r.results,6) do
         local x=r.results[i]
         lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost..suffix
-          ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "")
+          ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "").. " | MP final "..tostring(x.remainingMana or "?")..mpSuffix
       end
       if r.beamNote then lines[#lines+1]="Busca temporal nao executada: "..r.beamNote end
       if r.best then
@@ -132,6 +134,7 @@ LancellothComboLabWindow < MainWindow
       intervalEdit=field(body,"Intervalo (ms)",1000)
       mobEdit=field(body,"Monstros proximos",0)
       manaEdit=field(body,"Chakra inicial (0-100 em modo %, vazio = ?)", "")
+      reserveEdit=field(body,"Reserva de chakra (mesma unidade, simulacao)",0)
       areaLabel=UI.Label("Modo: Combo UP",body)
       button(body,"Alternar Combo / UP",function()
         area=not area;areaLabel:setText(area and "Modo: Combo UP" or "Modo: Combo")
@@ -139,9 +142,11 @@ LancellothComboLabWindow < MainWindow
       button(body,"Executar simulacao",function()
         local steps,interval,monsters=numeric(stepEdit:getText()),numeric(intervalEdit:getText()),numeric(mobEdit:getText())
         local raw=trim(manaEdit:getText());local mp=numeric(raw)
+        local reserve=numeric(trim(reserveEdit:getText()))
         if not steps or steps<1 or steps>16 or steps%1~=0 or not interval or interval<=0 or interval>60000
-            or not monsters or monsters%1~=0 or (raw~="" and not mp) or (scenarioUnit=="percent" and mp and mp>100) then return "Parametros invalidos." end
-        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,allowArea=area},mode)
+            or not monsters or monsters%1~=0 or (raw~="" and not mp) or not reserve
+            or (reserve>0 and not mp) or (scenarioUnit=="percent" and ((mp and mp>100) or reserve>100)) then return "Parametros invalidos." end
+        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,reserveMana=reserve,allowArea=area},mode)
         if not result then return "Nao aplicado: "..tostring(err) end
         return report(result,mode)
       end)
@@ -202,6 +207,31 @@ LancellothComboLabWindow < MainWindow
         local ok,why=callbacks.configure(e.spellz,meta)
         return ok and "Metadados salvos." or ("Nao aplicado: "..tostring(why))
       end)
+      if type(callbacks.resolve)=="function" then
+        button(body,"Evidencias da tecnica",function()
+          if not identity or identity~=session() then return "Sessao mudou; reabra o catalogo." end
+          local e=entries[selected]
+          if not e then return "Nenhuma tecnica selecionada." end
+          local resolved,err,report=callbacks.resolve(e.spellz,"percent")
+          if not resolved then return tostring(err) end
+          local lines={e.spellz,"Valores resolvidos para simulacao; manual tem precedencia."}
+          local fields=report and report.fields or {}
+          local sources={manual="manual",calibration="calibracao",correlated_protocol="protocolo correlacionado",
+            observed_interval="intervalo observado",net_window="consumo liquido",unknown="desconhecido"}
+          for _,name in ipairs({"manaCost","cooldownMs","group","groupCooldownMs","expectedDamage","observedRecast","netConsumption"}) do
+            local v=fields[name]
+            if v then
+              local line=name..": "..tostring(v.value or "?").." "..tostring(v.unit or "").." ["..(sources[v.source] or tostring(v.source)).."]"
+              if v.samples then line=line.." | n="..v.samples end
+              if v.dispersion then line=line.." | amplitude="..v.dispersion end
+              lines[#lines+1]=line
+              if v.alternative then lines[#lines+1]="  Alternativa: "..tostring(v.alternative.value).." "..tostring(v.alternative.unit or "").." ["..(sources[v.alternative.source] or tostring(v.alternative.source)).."]" end
+            end
+          end
+          if report and report.groupUnknown then lines[#lines+1]="Grupo/cooldown compartilhado incerto ou divergente." end
+          return table.concat(lines,"\n")
+        end)
+      end
       UI.Label("Campos vazios preservam valores. Sem importacao automatica.",body)
     end
     local current,err=callbacks.entries()
