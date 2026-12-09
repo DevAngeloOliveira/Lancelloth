@@ -18,15 +18,15 @@
     }
   ],
   "enabled": true,
-  "potenabled": true,
   "spellTable": [
     {
       "index": 1,
       "value": 99,
-      "enabled": true,
+      "spell": "Haipa Regeneration",
       "origin": "HP%",
-      "sign": "<",
-      "spell": "Haipa Regeneration"
+      "enabled": true,
+      "sign": "<"
     }
-  ]
+  ],
+  "potenabled": true
 }
