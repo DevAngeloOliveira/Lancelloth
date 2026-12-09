@@ -1245,44 +1245,20 @@ do
         return nil, "chakra percentual deve estar entre 0 e 100"
       end
       local function simulationMeta(spell)
-        local manual, why = getMeta(spell)
-        if not manual and why == "world and character required" then manual = {} end
-        if not manual then return nil, why end
-        local merged = {}
-        for k,v in pairs(manual) do merged[k] = v end
-        if percentage then merged.manaCost = manual.manaCostPercent end
-        merged.manaCostPercent = nil
-        local learner = Lancelloth.ComboAnalyzer
-        local uncertainty = {}
-        if learner then
-          local learned, evidence = learner.get(spell)
-          if type(learned) == "table" then
-            -- Manual values always win. Never use learning to change runtime gates.
-            if merged.manaCost == nil then
-              if percentage and evidence and evidence.unit == "percent" and evidence.source == "calibration" then
-                merged.manaCost = evidence.manaPercent
-              elseif not percentage and (not evidence or evidence.unit ~= "percent") then
-                merged.manaCost = learned.manaCost
-              end
-            end
-            if merged.cooldownMs == nil and evidence then
-              merged.cooldownMs = evidence.individualCooldown
-              if merged.cooldownMs and not merged.group and not learned.group then
-                uncertainty.groupUnknown = true
-              end
-            end
-            if merged.group == nil and merged.groupCooldownMs == nil and learned.group then
-              merged.group, merged.groupCooldownMs = learned.group, learned.groupCooldownMs
-            end
-          end
+        if not Lancelloth.Spells or type(Lancelloth.Spells.resolve) ~= "function" then
+          return nil, "spell resolver unavailable"
         end
-        return merged, nil, uncertainty
+        return Lancelloth.Spells.resolve(spell, percentage and "percent" or "absolute")
       end
       return optimizer.compare(entries, options, simulationMeta, registry.plan, optimize == true, beam and beam.search)
     end
     assert(lab.install(cmbPanel, rootWidget, {
       entries = Lancelloth.Combo.entries,
       getMeta = getMeta,
+      resolve = function(spell, unit)
+        if not Lancelloth.Spells or type(Lancelloth.Spells.resolve) ~= "function" then return nil, "spell resolver unavailable" end
+        return Lancelloth.Spells.resolve(spell, unit or "percent")
+      end,
       configure = function(spell, meta)
         if not Lancelloth.Spells then return false, "spell registry unavailable" end
         return Lancelloth.Spells.configure(spell, meta)
