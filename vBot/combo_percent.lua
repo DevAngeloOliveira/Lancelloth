@@ -34,7 +34,7 @@ function M.new(storage)
     if not drop then count('missingMana') end
     if not cd then count('missingCooldown') end
     local correlated=p.echo or (drop and (cd or group))
-    if not p.netSeen and not drop and not (correlated and (cd or group)) then reject('noEvidence');return end
+    if mode~='calibration' and not p.netSeen and not drop and not (correlated and (cd or group)) then reject('noEvidence');return end
     local b=bucket[p.spell]
     if not b then
       local size=0;for _ in pairs(bucket) do size=size+1 end
@@ -53,9 +53,9 @@ function M.new(storage)
     if correlated and not p.bad and (cd or group) then
       append(b.group,group and p.group or false);append(b.groupCd,group and p.groupCd or false)
     end
-    if p.netSeen then
+    if p.netSeen and not p.reasons.overlap then
       append(b.net,p.netDelta);count('netSamples')
-    elseif p.polled and p.drop then
+    elseif p.polled and p.drop and not p.reasons.overlap then
       append(b.net,p.drop);count('polledNetSamples')
     end
     if mode=='calibration' then
@@ -77,7 +77,7 @@ function M.new(storage)
       if prior and p.time>prior and p.time-prior<=60000 then append(b.intervals,p.time-prior) end
       last[p.spell]=p.time
     end
-    count('accepted')
+    if p.netSeen or drop or (correlated and not p.bad and (cd or group)) then count('accepted') else reject('noEvidence') end
   end
   function A.sync(identity,t)
     if not identity or not finite(t) or identity~=scope or (clock and t<clock) then
@@ -117,7 +117,7 @@ function M.new(storage)
     local combo=source=='combo' or source=='combo_up'
     if combo then count('attempts') end
     if pending then
-      if t>pending.time+WINDOW or (mode=='passive' and pending.echo and pending.drop and not pending.bad and not pending.manaBad) then finish()
+      if t>pending.time+WINDOW then finish()
       else mark(pending,'overlap');pending.bad=true;finish();reject('overlap');quiet=t+WINDOW;return end
     end
     if t<quiet then if combo then count('quietSkipped') end;return end
@@ -139,12 +139,12 @@ function M.new(storage)
   function A.item(t)
     if not running then return end;count('itemEvents')
     local p=current(t);if p then p.manaBad=true;mark(p,'item') end
-    quiet=math.max(quiet,t+WINDOW)
+    if mode=='calibration' then quiet=math.max(quiet,t+WINDOW) end
   end
   function A.context(reason,t)
     if not running then return end
     count(reason..'Events');mark(current(t),reason)
-    quiet=math.max(quiet,t+WINDOW)
+    if mode=='calibration' then quiet=math.max(quiet,t+WINDOW) end
   end
   function A.needsPoll() return running and pending~=nil and not pending.netSeen and not pending.drop end
   function A.mana(value,old,t)
@@ -155,7 +155,7 @@ function M.new(storage)
       count('manaConflict');return
     end
     if not p then
-      if value<old then count('unassociatedDrops');quiet=math.max(quiet,t+WINDOW) end
+      if value<old then count('unassociatedDrops');if mode=='calibration' then quiet=math.max(quiet,t+WINDOW) end end
       return
     end
     if p.lastOld==old and p.lastValue==value then return end
