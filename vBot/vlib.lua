@@ -83,8 +83,11 @@ do
                 end
                 payload = spell .. ' "' .. targetName
             end
+            local analyzer = Lancelloth.ComboAnalyzer
+            if analyzer then pcall(analyzer.attempt, spell, source) end
             local sent, result = pcall(say, payload)
             local dispatched = sent and result ~= false
+            if analyzer and not dispatched then pcall(analyzer.invalidate) end
             registry.record(spell, now, source, dispatched)
             if not dispatched then return false, "dispatch_failed" end
             return true
@@ -1305,5 +1308,24 @@ do
     else
         Lancelloth.loadErrors.InventoryGate = nil
         Lancelloth.loadErrors.HuntMetrics = nil
+    end
+end
+
+
+-- Passive Combo learning, independently optional and never auto-started.
+do
+    local ok, err = pcall(function()
+        local engine, why = lbLoadModule("/vBot/combo_analyzer.lua", "comboAnalyzer", "new")
+        assert(engine, why)
+        local adapter, adapterError = lbLoadModule("/vBot/combo_telemetry.lua", "comboTelemetry", "install")
+        assert(adapter, adapterError)
+        assert(adapter.install(Lancelloth, engine), "Combo Analyzer installation failed")
+    end)
+    if not ok then
+        Lancelloth.ComboAnalyzer = nil
+        Lancelloth.loadErrors.ComboAnalyzer = tostring(err)
+        warn("Combo Analyzer unavailable: " .. tostring(err))
+    else
+        Lancelloth.loadErrors.ComboAnalyzer = nil
     end
 end
