@@ -26,7 +26,7 @@ function M.compare(entries, opts, getMeta, planner, optimize)
       local k = key(e.spellz)
       if not k then return nil, "invalid spell formula" end
       if not metadata[k] then
-        local meta, err = getMeta(e.spellz)
+        local meta, err, evidence = getMeta(e.spellz)
         if not meta and err == "world and character required" then meta = {} end
         if type(meta) ~= "table" then return nil, err or "metadata unavailable" end
         metadata[k] = meta
@@ -35,6 +35,7 @@ function M.compare(entries, opts, getMeta, planner, optimize)
         if not finite(meta.cooldownMs) or (meta.group and not finite(meta.groupCooldownMs)) then
           completeCd=false;missing[#missing+1]="cooldown"
         end
+        if evidence and evidence.groupUnknown then completeCd=false;missing[#missing+1]="shared cooldown unknown" end
         if not finite(meta.expectedDamage) then completeDamage=false;missing[#missing+1]="damage" end
         if #missing > 0 then unknown[#unknown+1] = e.spellz .. ": " .. table.concat(missing,", ") end
       end
