@@ -10,6 +10,11 @@ function M.search(entries,opts,metadata,objective)
       or not finite(opts.mana) or opts.mana<0 or not finite(opts.steps) or opts.steps%1~=0
       or opts.steps<1 or opts.steps>16 or not finite(opts.intervalMs) or opts.intervalMs<=0
       or opts.intervalMs>60000 then return nil,'scenario outside beam limits' end
+  local reserve=opts.reserveMana
+  if reserve==nil then reserve=0 end
+  if not finite(reserve) or reserve<0 or (opts.manaUnit=='percent' and (reserve>100 or opts.mana>100)) then
+    return nil,'invalid chakra reserve'
+  end
   if objective~='damage' and objective~='casts' then return nil,'invalid objective' end
   local spells,seen={},{}
   for _,e in ipairs(entries) do
@@ -42,7 +47,7 @@ function M.search(entries,opts,metadata,objective)
     for _,node in ipairs(beam) do
       for i=0,#spells do
         local s=spells[i]
-        if not s or (node.mana>=s.cost and time>=(node.ready[i] or 0)
+        if not s or (node.mana>=reserve and node.mana-s.cost>=reserve and time>=(node.ready[i] or 0)
             and (not s.group or time>=(node.groups[s.group] or 0))) then
           serial=serial+1;expanded=expanded+1
           local child={mana=node.mana,casts=node.casts,damage=node.damage,ready=copy(node.ready),groups=copy(node.groups),rows=copy(node.rows),id=serial}

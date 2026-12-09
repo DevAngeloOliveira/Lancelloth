@@ -52,6 +52,22 @@ do
             if not sync() then return nil, "offline" end
             return registry.get(spell)
         end
+        -- Read-only metadata resolution. Never used to authorize live casts.
+        function API.resolve(spell, unit)
+            if not sync() then return nil, "offline" end
+            if type(mod.resolve) ~= "function" then return nil, "spell resolver unavailable" end
+            local manual, err = registry.get(spell)
+            if not manual and err == "world and character required" then manual = {} end
+            if not manual then return nil, err end
+            local learned, evidence
+            local analyzer = Lancelloth.ComboAnalyzer
+            if analyzer and type(analyzer.get) == "function" then
+                local ok, m, e = pcall(analyzer.get, spell)
+                if not ok then return nil, "analyzer evidence unavailable: " .. tostring(m) end
+                learned, evidence = m, e
+            end
+            return mod.resolve(manual, learned, evidence, unit or "absolute")
+        end
         function API.setSharedGap(ms)
             if not sync() then return false, "offline" end
             return registry.setSharedGap(ms)
@@ -103,9 +119,10 @@ do
             for _, entry in ipairs(entries) do
                 if type(entry) == "table" and type(entry.spellz) == "string" then
                     local key = entry.spellz:match("^%s*(.-)%s*$"):lower()
-                    local meta, err = registry.get(entry.spellz)
-                    if not meta and err ~= "world and character required" then return nil, err end
-                    metadata[key] = meta or {}
+                    local unit = type(options) == "table" and options.manaUnit or "absolute"
+                    local meta, err = API.resolve(entry.spellz, unit)
+                    if not meta then return nil, err end
+                    metadata[key] = meta
                 end
             end
             return mod.plan(entries, options, metadata)

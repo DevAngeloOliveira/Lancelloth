@@ -73,7 +73,7 @@ LancellothComboLabWindow < MainWindow
   local function show(w)
     w:show();w:raise();w:focus()
   end
-  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,areaLabel
+  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,reserveEdit,areaLabel
   local area=true
   local scenarioUnit
   local function report(r,optimized)
@@ -82,6 +82,8 @@ LancellothComboLabWindow < MainWindow
     local lines={"Simulacao local; nenhum cast enviado.",
       "Cooldowns desconhecidos podem superestimar casts; sem regeneracao.",
       scenarioUnit=="percent" and "Chakra em %, custo em pontos percentuais (estimado)." or "Chakra em unidades absolutas."}
+    lines[#lines+1]="Reserva de chakra: "..tostring(r.reserveMana or 0)..suffix.." (somente simulacao)."
+    if r.reserveShortfall then lines[#lines+1]="Chakra inicial abaixo da reserva: nenhuma tecnica executavel." end
     if #r.unknown>0 then
       lines[#lines+1]="Metadados faltantes: "..#r.unknown.." tecnica(s)."
       for i=1,math.min(#r.unknown,4) do lines[#lines+1]=r.unknown[i] end
@@ -92,11 +94,11 @@ LancellothComboLabWindow < MainWindow
       if r.best then
         lines[#lines+1]="Melhor entre candidatas: "..r.results[r.best].label
         lines[#lines+1]="Objetivo: "..(r.objective=="damage" and "dano configurado" or "quantidade de casts, nao DPS")
-      else lines[#lines+1]="Sem recomendacao: faltam chakra/cooldowns ou mana inicial." end
+      else lines[#lines+1]="Sem recomendacao: reserva insuficiente ou faltam dados de chakra/cooldown." end
       for i=1,math.min(#r.results,6) do
         local x=r.results[i]
         lines[#lines+1]=x.label..": "..x.casts.." casts | custo conhecido "..x.knownCost..suffix
-          ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "")
+          ..(x.estimatedDamage and (" | dano estimado "..x.estimatedDamage) or "").. " | MP final "..tostring(x.remainingMana or "?")..mpSuffix
       end
       if r.beamNote then lines[#lines+1]="Busca temporal nao executada: "..r.beamNote end
       if r.best then
@@ -132,6 +134,7 @@ LancellothComboLabWindow < MainWindow
       intervalEdit=field(body,"Intervalo (ms)",1000)
       mobEdit=field(body,"Monstros proximos",0)
       manaEdit=field(body,"Chakra inicial (0-100 em modo %, vazio = ?)", "")
+      reserveEdit=field(body,"Reserva de chakra (mesma unidade, simulacao)",0)
       areaLabel=UI.Label("Modo: Combo UP",body)
       button(body,"Alternar Combo / UP",function()
         area=not area;areaLabel:setText(area and "Modo: Combo UP" or "Modo: Combo")
@@ -139,9 +142,11 @@ LancellothComboLabWindow < MainWindow
       button(body,"Executar simulacao",function()
         local steps,interval,monsters=numeric(stepEdit:getText()),numeric(intervalEdit:getText()),numeric(mobEdit:getText())
         local raw=trim(manaEdit:getText());local mp=numeric(raw)
+        local reserve=numeric(trim(reserveEdit:getText()))
         if not steps or steps<1 or steps>16 or steps%1~=0 or not interval or interval<=0 or interval>60000
-            or not monsters or monsters%1~=0 or (raw~="" and not mp) or (scenarioUnit=="percent" and mp and mp>100) then return "Parametros invalidos." end
-        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,allowArea=area},mode)
+            or not monsters or monsters%1~=0 or (raw~="" and not mp) or not reserve
+            or (reserve>0 and not mp) or (scenarioUnit=="percent" and ((mp and mp>100) or reserve>100)) then return "Parametros invalidos." end
+        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,reserveMana=reserve,allowArea=area},mode)
         if not result then return "Nao aplicado: "..tostring(err) end
         return report(result,mode)
       end)
@@ -202,6 +207,31 @@ LancellothComboLabWindow < MainWindow
         local ok,why=callbacks.configure(e.spellz,meta)
         return ok and "Metadados salvos." or ("Nao aplicado: "..tostring(why))
       end)
+      if type(callbacks.resolve)=="function" then
+        button(body,"Evidencias da tecnica",function()
+          if not identity or identity~=session() then return "Sessao mudou; reabra o catalogo." end
+          local e=entries[selected]
+          if not e then return "Nenhuma tecnica selecionada." end
+          local resolved,err,report=callbacks.resolve(e.spellz,"percent")
+          if not resolved then return tostring(err) end
+          local lines={e.spellz,"Valores resolvidos para simulacao; manual tem precedencia."}
+          local fields=report and report.fields or {}
+          local sources={manual="manual",calibration="calibracao",correlated_protocol="protocolo correlacionado",
+            observed_interval="intervalo observado",net_window="consumo liquido",unknown="desconhecido"}
+          for _,name in ipairs({"manaCost","cooldownMs","group","groupCooldownMs","expectedDamage","observedRecast","netConsumption"}) do
+            local v=fields[name]
+            if v then
+              local line=name..": "..tostring(v.value or "?").." "..tostring(v.unit or "").." ["..(sources[v.source] or tostring(v.source)).."]"
+              if v.samples then line=line.." | n="..v.samples end
+              if v.dispersion then line=line.." | amplitude="..v.dispersion end
+              lines[#lines+1]=line
+              if v.alternative then lines[#lines+1]="  Alternativa: "..tostring(v.alternative.value).." "..tostring(v.alternative.unit or "").." ["..(sources[v.alternative.source] or tostring(v.alternative.source)).."]" end
+            end
+          end
+          if report and report.groupUnknown then lines[#lines+1]="Grupo/cooldown compartilhado incerto ou divergente." end
+          return table.concat(lines,"\n")
+        end)
+      end
       UI.Label("Campos vazios preservam valores. Sem importacao automatica.",body)
     end
     local current,err=callbacks.entries()
@@ -221,9 +251,10 @@ LancellothComboLabWindow < MainWindow
     if not api then return "Analyzer indisponivel." end
     local status=api.status()
     local lines={"Coleta: "..(status.running and "ativa" or "parada"),
+      "Modo: "..(status.mode=="calibration" and "calibracao controlada" or "observacao passiva"),
       "Amostras: "..(status.persisted and "por mundo/personagem" or "apenas sessao"),
       "Descartes: "..status.discarded,
-      "Chakra observado em pontos percentuais (pp); estimativa.",
+      "MP calibrado: estimativa; consumo liquido nao e custo da tecnica.",
       "Dano ainda nao atribuido a tecnicas."}
     if status.error then lines[#lines+1]="Erro: "..status.error end
     local c=status.counters or {}
@@ -235,8 +266,11 @@ LancellothComboLabWindow < MainWindow
       " | itens "..(c.itemEvents or 0).." | MP "..(c.manaConflict or 0)
     lines[#lines+1]="Invalidas: "..(c.invalidated or 0).." | sem evidencia: "..(c.noEvidence or 0)
     lines[#lines+1]="Janela: "..tostring(status.windowMs or "?").." ms"
+    lines[#lines+1]="Calibradas: "..(c.manaSamples or 0).." | rejeitadas: "..(c.calibrationRejected or 0)
+    lines[#lines+1]="Quedas sem cast associado: "..(c.unassociatedDrops or 0)
+    lines[#lines+1]="Contexto: HP "..(c.healthEvents or 0).." | estados "..(c.statesEvents or 0).." | alvo "..(c.targetEvents or 0)
     local unavailable={}
-    for _,name in ipairs({"echo","mana","cooldown","group","use","useWith"}) do
+    for _,name in ipairs({"echo","mana","cooldown","group","use","useWith","health","states","target","text"}) do
       if not status.capabilities[name] then unavailable[#unavailable+1]=name end
     end
     if #unavailable>0 then lines[#lines+1]="Callbacks ausentes: "..table.concat(unavailable,", ") end
@@ -252,9 +286,14 @@ LancellothComboLabWindow < MainWindow
               " ("..tostring(n.mana or 0)..") | CD "..tostring(n.individualCooldown or "?").." ("..tostring(n.cooldown or 0)..")"..
               " ms | grupo "..tostring(m.group or "?").." / "..tostring(m.groupCooldownMs or "?")
             if n.observedIntervalMs then lines[#lines+1]="  Intervalo observado: "..n.observedIntervalMs.." ms (nao e CD)." end
-            if n.tentativeMana or (n.tentativeCount or 0)>0 then
-              lines[#lines+1]="  MP preliminar: "..tostring(n.tentativeMana or "?").." ("..tostring(n.tentativeCount).."); nao usado na otimizacao."
+            lines[#lines+1]="  Fonte MP: "..(n.source or "desconhecida").." | minimo "..tostring(status.calibrationMinimum or "?").." amostras."
+            if (n.netCount or 0)>0 then
+              lines[#lines+1]="  Liquido na janela: "..tostring(n.netMana or "?").." pp ("..n.netCount.."); nao usado como custo."
             end
+            local reasons={}
+            for reason,total in pairs(n.rejected or {}) do reasons[#reasons+1]=reason..": "..total end
+            table.sort(reasons)
+            if #reasons>0 then lines[#lines+1]="  Rejeicoes: "..table.concat(reasons,", ") end
           end
         end
       end
@@ -266,13 +305,20 @@ LancellothComboLabWindow < MainWindow
     if not analyzerWindow then
       analyzerWindow=window("Combo Analyzer")
       local body=analyzerWindow.body
-      UI.Label("Observa Combo/UP enquanto voce joga.",body)
-      UI.Label("Sem casts extras; 3 amostras consistentes.",body)
-      button(body,"Iniciar aprendizado",function()
+      UI.Label("Observacao passiva: consumo liquido da hunt.",body)
+      UI.Label("Calibracao: sem drain, Mystic ou outras magias.",body)
+      UI.Label("Nenhum cast extra; custo exige 5 amostras limpas.",body)
+      button(body,"Observar combate",function()
         local api=Lancelloth and Lancelloth.ComboAnalyzer
         if not api then return "Analyzer indisponivel." end
-        local ok,err=api.start()
-        return ok and "Coleta iniciada. Use o Combo normalmente." or tostring(err)
+        local ok,err=api.start("passive")
+        return ok and "Observacao iniciada. Use o Combo normalmente." or tostring(err)
+      end)
+      button(body,"Calibrar em ambiente seguro",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api then return "Analyzer indisponivel." end
+        local ok,err=api.start("calibration")
+        return ok and "Calibracao ativa. Use Combo/UP em ambiente sem drain, Mystic, potions ou outros casts. Nao alteramos suas automacoes." or tostring(err)
       end)
       button(body,"Parar aprendizado",function()
         local api=Lancelloth and Lancelloth.ComboAnalyzer
@@ -280,6 +326,35 @@ LancellothComboLabWindow < MainWindow
         return "Analyzer indisponivel."
       end)
       button(body,"Consultar tecnicas aprendidas",analyzerReport)
+      button(body,"Capturar resposta !jutsu / !tecnicas",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api or not api.captureStart then return "Captura indisponivel." end
+        local ok,err=api.captureStart()
+        return ok and "Captura por 10 segundos. Feche este aviso e digite !jutsu ou !tecnicas manualmente no chat. Depois consulte a captura." or tostring(err)
+      end)
+      button(body,"Consultar resposta capturada",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api or not api.captureRead then return "Captura indisponivel." end
+        local result,err=api.captureRead()
+        if not result then return tostring(err) end
+        local lines={result.active and "Captura ativa." or "Captura encerrada.",
+          "Texto bruto; pode conter mensagens nao relacionadas. Nada foi importado."}
+        for _,line in ipairs(result.lines) do lines[#lines+1]=line end
+        if #result.lines==0 then lines[#lines+1]="Nenhuma resposta recebida." end
+        return table.concat(lines,"\n")
+      end)
+      button(body,"Diagnostico de fontes",function()
+        local api=Lancelloth and Lancelloth.ComboAnalyzer
+        if not api then return "Analyzer indisponivel." end
+        local status=api.status()
+        local lines={"Eventos recebidos desde a instalacao do adaptador.",
+          "Disponivel nao significa que o servidor envia eventos."}
+        for _,name in ipairs({"echo","mana","cooldown","group","health","states","target","text","modal","use","useWith"}) do
+          lines[#lines+1]=name..": "..(status.capabilities[name] and "disponivel" or "ausente")..
+            " | recebidos "..tostring((status.received or {})[name] or 0)
+        end
+        return table.concat(lines,"\n")
+      end)
     end
     show(analyzerWindow)
   end)

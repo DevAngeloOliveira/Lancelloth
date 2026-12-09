@@ -29,6 +29,69 @@ function M.validate(meta)
   if meta.groupCooldownMs ~= nil and not meta.group then return false, "group required" end
   return true
 end
+-- Read-only evidence resolution for the simulator. Never feeds runtime gates.
+-- The v1 manual catalog already defines absolute and percent fields separately.
+function M.resolve(manual, learned, evidence, unit)
+  local valid,why=M.validate(manual)
+  if not valid then return nil,why end
+  if unit~="percent" and unit~="absolute" then return nil,"invalid mana unit" end
+  learned=type(learned)=="table" and learned or {}
+  evidence=type(evidence)=="table" and evidence or {}
+  local out=clone(manual)
+  local fields={}
+  local report={fields=fields}
+  local percent=unit=="percent"
+  local function number(v,max)
+    return finite(v) and v>=0 and (not max or v<=max)
+  end
+  local function observed(v,source,u,samples,dispersion,quality)
+    return {value=v,source=source,unit=u,samples=samples,dispersion=dispersion,quality=quality}
+  end
+  local function resolve(field,configured,inferred,u,source,samples,dispersion,quality,max)
+    local alternative
+    if number(inferred,max) then
+      alternative=observed(inferred,source,u,samples,dispersion,quality)
+    end
+    if configured~=nil then
+      fields[field]=observed(configured,"manual",u,nil,nil,"configured")
+      if alternative and alternative.value~=configured then fields[field].alternative=alternative end
+    elseif alternative then fields[field]=alternative
+    else fields[field]=observed(nil,"unknown",u,samples,nil,"unknown") end
+    out[field]=fields[field].value
+  end
+  local calibrated=percent and evidence.unit=="percent" and evidence.source=="calibration"
+      and number(evidence.mana) and evidence.mana>=5
+  local compatible=percent and evidence.unit=="percent" or not percent and evidence.unit=="absolute"
+  resolve("manaCost",percent and manual.manaCostPercent or (not percent and manual.manaCost or nil),
+    calibrated and evidence.manaPercent or nil,percent and "pp" or "absolute","calibration",
+    percent and evidence.mana or nil,evidence.manaDispersion,"consistent_estimate",percent and 100 or nil)
+  out.manaCostPercent=nil
+  local cd=compatible and number(evidence.cooldown) and evidence.cooldown>=3 and evidence.individualCooldown or nil
+  resolve("cooldownMs",manual.cooldownMs,cd,"ms","correlated_protocol",evidence.cooldown,nil,"correlated",3600000)
+  local learnedGroup=compatible and key(learned.group) and number(learned.groupCooldownMs,3600000)
+  if manual.group then
+    fields.group=observed(manual.group,"manual","id",nil,nil,"configured")
+    if learnedGroup and key(manual.group)~=key(learned.group) then
+      fields.group.alternative=observed(learned.group,"correlated_protocol","id",nil,nil,"correlated")
+      report.groupConflict=true
+    end
+  elseif learnedGroup then
+    out.group=learned.group
+    fields.group=observed(out.group,"correlated_protocol","id",nil,nil,"correlated")
+  else fields.group=observed(nil,"unknown","id",nil,nil,"unknown") end
+  local compatibleGroup=learnedGroup and out.group and key(out.group)==key(learned.group)
+  resolve("groupCooldownMs",manual.groupCooldownMs,compatibleGroup and learned.groupCooldownMs or nil,
+    "ms","correlated_protocol",nil,nil,"correlated",3600000)
+  report.groupUnknown=(out.group~=nil and out.groupCooldownMs==nil) or report.groupConflict==true
+    or (fields.cooldownMs.source=="correlated_protocol" and not out.group)
+  resolve("expectedDamage",manual.expectedDamage,nil,"damage","unknown",nil,nil,"unknown")
+  fields.observedRecast=observed(number(evidence.observedIntervalMs) and evidence.observedIntervalMs or nil,
+    number(evidence.observedIntervalMs) and "observed_interval" or "unknown","ms",nil,nil,"diagnostic_only")
+  fields.netConsumption=observed(evidence.unit=="percent" and finite(evidence.netMana) and evidence.netMana or nil,
+    evidence.unit=="percent" and finite(evidence.netMana) and "net_window" or "unknown","pp",evidence.netCount,nil,"diagnostic_only")
+  return out,nil,report
+end
+
 function M.new(storage)
   local api, scope, lastTime, characterKey = {}, nil, nil, nil
   local lastAny, attempts, groups, history, pending = nil, {}, {}, {}, {}
@@ -148,6 +211,12 @@ function M.plan(entries, opts, metadata)
   if #entries>256 then return nil,"too many entries" end
   if metadata~=nil and type(metadata)~="table" then return nil,"invalid metadata" end
   if opts.mana~=nil and (not finite(opts.mana) or opts.mana<0) then return nil,"invalid mana" end
+  local reserve=opts.reserveMana
+  if reserve==nil then reserve=0 end
+  if not finite(reserve) or reserve<0 or (opts.manaUnit=="percent" and (reserve>100 or (opts.mana and opts.mana>100))) then
+    return nil,"invalid chakra reserve"
+  end
+  if reserve>0 and not finite(opts.mana) then return nil,"initial chakra required for reserve" end
   if opts.monsters~=nil and (not finite(opts.monsters) or opts.monsters<0) then return nil,"invalid monster count" end
   if opts.minAreaMonsters~=nil and (not finite(opts.minAreaMonsters) or opts.minAreaMonsters<0) then return nil,"invalid area threshold" end
   if not finite((steps-1)*interval) then return nil,"invalid horizon" end
@@ -170,7 +239,10 @@ function M.plan(entries, opts, metadata)
       if type(e)=="table" and e.enabled==true and
           (e.originz=="COMBO" or (e.originz=="AREA" and opts.allowArea
             and (opts.monsters or 0)>=(opts.minAreaMonsters or 3))) then
-        if simulated.canAttempt(e.spellz,time,mana) then
+        local meta=simulated.get(e.spellz) or {}
+        local available=reserve>0 and math.max(0,mana-reserve) or mana
+        local safe=reserve==0 or (finite(meta.manaCost) and mana>=reserve and mana-meta.manaCost>=reserve)
+        if safe and simulated.canAttempt(e.spellz,time,available) then
           selected=e;cursor=i;break
         end
       end
