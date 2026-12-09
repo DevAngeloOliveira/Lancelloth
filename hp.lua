@@ -1990,8 +1990,12 @@ Lancelloth.Recovery = {
 -- Optional named profiles: keep the legacy active storage and UI unchanged.
 -- Explicit switching is allowed only when editors and Recovery toggles are off.
 do
+  Lancelloth.loadErrors = Lancelloth.loadErrors or {}
   local ok, mod = pcall(dofile, "/vBot/recovery_profiles.lua")
+  local loadError = not ok and tostring(mod) or "recovery_profiles.lua did not publish its module"
+  if ok and type(mod) ~= "table" then mod = Lancelloth.recoveryProfiles end
   if ok and type(mod) == "table" and type(mod.new) == "function" then
+    Lancelloth.loadErrors.Recovery = nil
     local profiles = mod.new(storage, recoveryEngine.validateRule)
     local R = Lancelloth.Recovery
     local function scope(explicitWorld)
@@ -2079,7 +2083,8 @@ do
       return true, refreshed and nil or refreshReason
     end
   else
-    warn("Recovery profiles unavailable; existing Cura/Fuga unchanged.")
+    Lancelloth.loadErrors.Recovery = loadError
+    warn("Recovery profiles unavailable: " .. loadError .. "; existing Cura/Fuga unchanged.")
   end
 end
 
@@ -2312,11 +2317,16 @@ Panel
   sioListWindow.minFriendHp:setValue(storage[panelName].minFriendHp)
   sioListWindow.Distance:setValue(storage[panelName].distance)
 
+  Lancelloth.loadErrors = Lancelloth.loadErrors or {}
   local loaded, allyEngine = pcall(dofile, "/vBot/ally_recovery.lua")
+  local loadError = not loaded and tostring(allyEngine) or "ally_recovery.lua did not publish its module"
+  if loaded and type(allyEngine) ~= "table" then allyEngine = Lancelloth.allyRecovery end
   if not loaded or type(allyEngine) ~= "table" or type(allyEngine.select) ~= "function" then
-    warn("Curar Amigos: motor indisponivel; nenhum cast automatico.")
+    Lancelloth.loadErrors.FriendHealer = loadError
+    warn("Curar Amigos: " .. loadError .. "; nenhum cast automatico.")
     return
   end
+  Lancelloth.loadErrors.FriendHealer = nil
 
   local function positionSnapshot(p)
     if not p then return nil end
