@@ -14,7 +14,9 @@ end
 local function api(name, method)
   local service = Lancelloth and Lancelloth[name]
   if type(service) ~= "table" or type(service[method]) ~= "function" then
-    return nil, "API indisponivel: " .. name .. "." .. method
+    local errors = Lancelloth and Lancelloth.loadErrors
+    local detail = errors and errors[name]
+    return nil, "API indisponivel: " .. name .. "." .. method .. (detail and ("\n" .. tostring(detail)) or "")
   end
   return service[method]
 end
@@ -178,4 +180,19 @@ button("Consultar metricas", function()
     "Subtotal precificado: " .. tostring(s.knownBalance or 0),
     "Kills/loot/consumo dependem de observacoes explicitas; subtotal nao e lucro total."
   }, "\n")
+end)
+
+-- Explicit report, no attempts to initialize or enable an automation.
+button("Diagnostico das APIs", function()
+  local errors = Lancelloth and Lancelloth.loadErrors or {}
+  local lines = {}
+  for _, entry in ipairs({
+    {"Recovery", "listProfiles"}, {"Combo", "plan"}, {"Spells", "get"},
+    {"HuntMetrics", "snapshot"}, {"InventoryGate", "status"}
+  }) do
+    local fn, err = api(entry[1], entry[2])
+    lines[#lines+1] = entry[1] .. ": " .. (fn and "carregada" or tostring(err))
+  end
+  if errors.FriendHealer then lines[#lines+1] = "FriendHealer: " .. tostring(errors.FriendHealer) end
+  return table.concat(lines, "\n")
 end)
