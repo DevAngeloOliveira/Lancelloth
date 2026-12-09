@@ -75,9 +75,9 @@ LancellothComboLabWindow < MainWindow
   end
   local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,areaLabel
   local area=true
-  local function report(r,optimized,initialMana)
+  local function report(r,optimized)
     local lines={"Simulacao local; nenhum cast enviado.",
-      "Cooldowns desconhecidos podem superestimar casts."}
+      "Cooldowns desconhecidos podem superestimar casts; sem regeneracao."}
     if #r.unknown>0 then
       lines[#lines+1]="Metadados faltantes: "..#r.unknown.." tecnica(s)."
       for i=1,math.min(#r.unknown,4) do lines[#lines+1]=r.unknown[i] end
@@ -102,15 +102,8 @@ LancellothComboLabWindow < MainWindow
       end
     else
       local x=r.results[1]
-      local known=initialMana
       for _,row in ipairs(x.rows) do
-        -- Once an unknown cost is encountered, no exact remaining MP is asserted.
-        if row.spell then
-          local meta=callbacks.getMeta(row.spell)
-          if not meta or meta.manaCost==nil then known=nil
-          elseif known~=nil then known=known-meta.manaCost end
-        end
-        lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(known or "?")
+        lines[#lines+1]=row.time.." ms: "..(row.spell or "aguardar").." | MP: "..tostring(row.knownMana or "?")
       end
     end
     return table.concat(lines,"\n")
@@ -136,7 +129,7 @@ LancellothComboLabWindow < MainWindow
             or not monsters or monsters%1~=0 or (raw~="" and not mp) then return "Parametros invalidos." end
         local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,allowArea=area},mode)
         if not result then return "Nao aplicado: "..tostring(err) end
-        return report(result,mode,mp)
+        return report(result,mode)
       end)
     end
     scenarioWindow:setText(optimize and "Combo Optimizer" or "Combo Tester")
@@ -168,7 +161,7 @@ LancellothComboLabWindow < MainWindow
       button(body,"Anterior",function() if selected>1 then selected=selected-1;selectSpell() end end)
       button(body,"Proxima",function() if selected<#entries then selected=selected+1;selectSpell() end end)
       edits={}
-      local names={"Custo de chakra","Cooldown (ms)","Grupo","Cooldown do grupo (ms)","Dano esperado (medido)"}
+      local names={"Custo de chakra","Cooldown (ms)","Grupo","Cooldown do grupo (ms)","Dano total por cast (medido)"}
       for i,k in ipairs(fields) do edits[k]=field(body,names[i],"") end
       button(body,"Salvar metadados",function()
         if not identity or identity~=session() then return "Sessao mudou ou mundo indisponivel; reabra o catalogo." end
