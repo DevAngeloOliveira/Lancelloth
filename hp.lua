@@ -3307,31 +3307,49 @@ ui.editPainel.onClick = function(widget)
 
  
 
--- Lancelloth training: native OTCv8 DualScrollPanel.
+-- Training based on the server-provided Ndbo Game/2_HP.lua.
 do
   local label = UI.Label("-- [[ TREINO ]] --")
   label:setColor("green")
   UI.Separator()
   UI.Separator()
 
-  if type(storage.manatrainer) ~= "table" then
-    storage.manatrainer = {on=false, title="mana%", text="power down", min=0, max=90}
+  local function installTrainer(key)
+    if type(storage[key]) ~= "table" then
+      storage[key] = {on=false, title="mana%", text="Treinar Mana", min=0, max=90}
+    end
+    local cfg = storage[key]
+    local function validPercent(value, fallback)
+      if type(value) ~= "number" or value ~= value or value < 0 or value > 100 then return fallback end
+      return value
+    end
+    cfg.min = validPercent(cfg.min, 0)
+    cfg.max = validPercent(cfg.max, 90)
+    if type(cfg.text) ~= "string" then cfg.text = "Treinar Mana" end
+    cfg.title = "mana%"
+    cfg.on = cfg.on == true
+    local trainer = macro(200, function()
+      if not cfg.on or not cfg.text:match("%S") then return end
+      local mp = manapercent()
+      -- Both sliders are lower bounds in the server's implementation.
+      if cfg.max <= mp and mp >= cfg.min then
+        if TargetBot and type(TargetBot.saySpell) == "function" then
+          TargetBot.saySpell(cfg.text)
+        else
+          say(cfg.text)
+        end
+      end
+    end)
+    trainer.setOn(cfg.on)
+    UI.DualScrollPanel(cfg, function(widget, newParams)
+      cfg = newParams
+      storage[key] = newParams
+      trainer.setOn(cfg.on == true)
+    end)
   end
 
-  local trainer = macro(200, function()
-    local cfg = storage.manatrainer
-    if not cfg.on then return end
-    local mp = manapercent()
-    if cfg.min <= mp and mp <= cfg.max and cfg.text:match("%S") then
-      say(cfg.text)
-    end
-  end)
-  trainer.setOn(storage.manatrainer.on == true)
-
-  UI.DualScrollPanel(storage.manatrainer, function(widget, newParams)
-    storage.manatrainer = newParams
-    trainer.setOn(newParams.on == true)
-  end)
+  installTrainer("manatrainer")
+  installTrainer("manatrainer2")
 end
 -- End configurable training
 
