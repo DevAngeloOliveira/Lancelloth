@@ -20,19 +20,21 @@ local function defaultDistance(p1, p2)
 end
 
 function M.countNearbyMonsters(spectators, playerPos, maxDistance, distFn)
-  if type(spectators) ~= "table" or not playerPos or type(maxDistance) ~= "number" then
+  if type(spectators) ~= "table" or type(playerPos) ~= "table" or playerPos.z == nil or type(maxDistance) ~= "number" then
     return 0
   end
 
   local measure = type(distFn) == "function" and distFn or defaultDistance
-  local count = 0
+  local count, seen = 0, {}
 
   for _, mob in ipairs(spectators) do
-    if mob and mob.isMonster and mob:isMonster() then
+    if mob and not seen[mob] and mob.isMonster and mob:isMonster() then
+      seen[mob] = true
       local mobPos = mob.getPosition and mob:getPosition()
-      if mobPos then
+      local hp = mob.getHealthPercent and mob:getHealthPercent()
+      if mobPos and mobPos.z == playerPos.z and (type(hp) ~= "number" or hp > 0) then
         local dist = measure(playerPos, mobPos)
-        if type(dist) == "number" and dist <= maxDistance then
+        if type(dist) == "number" and dist >= 0 and dist <= maxDistance then
           count = count + 1
         end
       end
@@ -67,9 +69,12 @@ local function checkSpellReady(spell, runtime, reasons, idx, origin)
     return false
   end
 
-  if type(runtime.canCast) == "function" and not runtime.canCast(spell) then
-    reasons[#reasons + 1] = { index = idx, spell = spell, origin = origin, reason = "cannot_cast" }
-    return false
+  if type(runtime.canCast) == "function" then
+    local ready, why = runtime.canCast(spell)
+    if not ready then
+      reasons[#reasons + 1] = { index = idx, spell = spell, origin = origin, reason = why or "cannot_cast" }
+      return false
+    end
   end
 
   return true
@@ -92,7 +97,7 @@ function M.selectComboSpell(entries, state, runtime)
   end
 
   local specAmount = tonumber(state.specAmount) or 0
-  local minAreaMonsters = tonumber(state.minAreaMonsters) or 0
+  local minAreaMonsters = tonumber(state.minAreaMonsters) or 2
   local visiblePlayers = tonumber(state.visiblePlayers) or 0
   local minAreaPlayers = tonumber(state.minAreaPlayers)
   local playerThreshold = minAreaPlayers and minAreaPlayers > 0 and visiblePlayers >= minAreaPlayers
@@ -119,6 +124,45 @@ function M.selectComboSpell(entries, state, runtime)
   end
 
   return nil, reasons
+end
+
+-- The dense active list is authoritative for both display and execution.
+function M.moveEntry(entries, from, to)
+  if type(entries) ~= "table" or type(from) ~= "number" or type(to) ~= "number"
+      or from % 1 ~= 0 or to % 1 ~= 0 or from < 1 or to < 1
+      or from > #entries or to > #entries or math.abs(from-to) ~= 1 then return false end
+  for _,entry in ipairs(entries) do if type(entry) ~= "table" then return false end end
+  entries[from],entries[to]=entries[to],entries[from]
+  for i,entry in ipairs(entries) do entry.index=i end
+  return true
+end
+
+-- Priority of the first AREA row is explicit; all other rows keep round-robin.
+-- A denied preflight may fall through; no second packet after a dispatch attempt.
+local globalDenial = {offline=true, shared_gap=true, recovery_priority=true,
+  recovery_tick=true, recovery_preview_failed=true, ["invalid arbitration context"]=true}
+function M.dispatchRotation(entries, cursor, state, runtime, dispatch)
+  local reasons = {}
+  if type(entries) ~= "table" or #entries == 0 or not state.isAttacking then return nil, reasons end
+  local order, seen = {}, {}
+  local function add(i) if not seen[i] then seen[i]=true;order[#order+1]=i end end
+  if type(entries[1]) == "table" and entries[1].originz == "AREA" then add(1) end
+  for offset=1,#entries do add(((cursor+offset-1)%#entries)+1) end
+  for _,index in ipairs(order) do
+    local entry, rejected=M.selectComboSpell({entries[index]},state,runtime)
+    for _,reason in ipairs(rejected) do
+      reason.index=index;reasons[#reasons+1]=reason
+      if globalDenial[reason.reason] then return nil,reasons end
+    end
+    if entry then
+      local sent, why=dispatch(entry.spellz)
+      if sent then return index,reasons,"attempted" end
+      reasons[#reasons+1]={index=index,spell=entry.spellz,origin=entry.originz,reason=why or "dispatch_denied"}
+      if why=="dispatch_failed" then return index,reasons,why end
+      if globalDenial[why] then return nil,reasons end
+    end
+  end
+  return nil,reasons
 end
 
 Lancelloth = Lancelloth or {}
