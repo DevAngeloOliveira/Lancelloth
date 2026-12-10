@@ -3,10 +3,10 @@
     {
       "enabled": true,
       "origin": "HP%",
-      "sign": "<",
-      "spell": "Haipa Regeneration",
+      "value": 99,
       "index": 1,
-      "value": 99
+      "sign": "<",
+      "spell": "Haipa Regeneration"
     }
   ],
   "potenabled": true,
@@ -15,16 +15,16 @@
       "enabled": true,
       "origin": "HP",
       "item": 11862,
-      "index": 1,
       "sign": "<",
+      "index": 1,
       "value": 30
     },
     {
       "enabled": true,
       "origin": "MP",
       "item": 11862,
-      "index": 2,
       "sign": "<",
+      "index": 2,
       "value": 30
     }
   ],
