@@ -7,6 +7,19 @@ local function key(s)
   s = s:match("^%s*(.-)%s*$"):lower()
   if s ~= "" then return s end
 end
+local function comboPolicy()
+  local model=Lancelloth and Lancelloth.comboEngine
+  if model and type(model.simulationState)=="function" then return model end
+  -- Native executor accepts /vBot; plain Lua test runners use the repo root.
+  local ok,result=pcall(dofile,"/vBot/combo_engine.lua")
+  model=(ok and type(result)=="table" and result) or (Lancelloth and Lancelloth.comboEngine)
+  if not model then
+    ok,result=pcall(dofile,"vBot/combo_engine.lua")
+    model=(ok and type(result)=="table" and result) or (Lancelloth and Lancelloth.comboEngine)
+  end
+  if model and type(model.simulationState)=="function" then return model end
+end
+
 function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
   if type(entries) ~= "table" or type(opts) ~= "table" or type(getMeta) ~= "function"
       or type(planner) ~= "function" or #entries > 128 then return nil, "invalid comparison input" end
@@ -24,13 +37,20 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
     return nil,"invalid chakra reserve"
   end
   if reserve>0 and not finite(opts.mana) then return nil,"initial chakra required for reserve" end
+  if opts.visiblePlayers~=nil and (not finite(opts.visiblePlayers) or opts.visiblePlayers<0 or opts.visiblePlayers%1~=0) then return nil,"invalid player count" end
+  if opts.mode~=nil and opts.mode~="combo" and opts.mode~="combo_up" then return nil,"invalid combo mode" end
+  local engine=comboPolicy()
+  if not engine then return nil,"combo policy unavailable" end
+  local areaAllowed=engine.areaAllowed(engine.simulationState(opts))
   local eligible, metadata, unknown, evidenceBySpell = {}, {}, {}, {}
+  local hasArea = false
   local completeMana, completeCd, completeDamage = true, true, true
-  for _, e in ipairs(entries) do
-    if type(e) == "table" and e.enabled == true and (e.originz == "COMBO"
-        or (e.originz == "AREA" and opts.allowArea and (opts.monsters or 0) >= (opts.minAreaMonsters or 3))) then
+  for i, e in ipairs(entries) do
+    if type(e) == "table" and e.enabled and (e.originz == "COMBO"
+        or (e.originz == "AREA" and areaAllowed and key(e.spellz))) then
       local k = key(e.spellz)
       if not k then return nil, "invalid spell formula" end
+      if e.originz=="AREA" then hasArea=true end
       if not metadata[k] then
         local meta, err, evidence = getMeta(e.spellz)
         if not meta and err == "world and character required" then meta = {} end
@@ -46,20 +66,35 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
         if not finite(meta.expectedDamage) then completeDamage=false;missing[#missing+1]="damage" end
         if #missing > 0 then unknown[#unknown+1] = e.spellz .. ": " .. table.concat(missing,", ") end
       end
-      eligible[#eligible+1] = {spellz=e.spellz,originz=e.originz,enabled=true,index=#eligible+1}
+      eligible[#eligible+1] = {spellz=e.spellz,originz=e.originz,enabled=true,index=i}
     end
   end
   if #eligible == 0 then return nil, "no eligible enabled spells" end
   local orders, seen = {}, {}
   local function add(label, order)
     local ids = {}
-    for i,e in ipairs(order) do ids[i]=tostring(e.index) end
+    for i,e in ipairs(order) do ids[i]=tostring(e.index or i) end
     local signature=table.concat(ids,",")
     if not seen[signature] and #orders < 20 then
       seen[signature]=true;orders[#orders+1]={label=label,entries=order}
     end
   end
-  add("Atual", eligible)
+  -- Preserve actual first row and cursor order in the baseline, including
+  -- disabled/ineligible rows. Alternative orders are offline suggestions.
+  local baseline={}
+  for i,e in ipairs(entries) do
+    if type(e)=="table" then baseline[i]={spellz=e.spellz,originz=e.originz,enabled=e.enabled,index=i}
+    else baseline[i]={enabled=false,index=i} end
+  end
+  add("Atual", baseline)
+  local pin=eligible[1] and eligible[1].index==1 and eligible[1].originz=="AREA" and eligible[1] or nil
+  local function addAlternative(label,order)
+    if pin then
+      for i,e in ipairs(order) do if e==pin then table.remove(order,i);break end end
+      table.insert(order,1,pin)
+    end
+    add(label,order)
+  end
   if optimize then
     local function sorted(label, field, descending)
       local order={}
@@ -73,18 +108,18 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
         end
         return a.index<b.index
       end)
-      add(label,order)
+      addAlternative(label,order)
     end
     if completeDamage then sorted("Maior dano", "expectedDamage", true) end
     if completeMana then sorted("Menor chakra", "manaCost", false) end
     if completeCd then sorted("Menor cooldown", "cooldownMs", false) end
     local reverse={}
     for i=#eligible,1,-1 do reverse[#reverse+1]=eligible[i] end
-    add("Inversa",reverse)
+    addAlternative("Inversa",reverse)
     for offset=1,math.min(#eligible-1,15) do
       local order={}
       for i=1,#eligible do order[i]=eligible[(i+offset-1)%#eligible+1] end
-      add("Inicio "..(offset+1),order)
+      addAlternative("Inicio "..(offset+1),order)
     end
   end
   local results={}
@@ -94,7 +129,9 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
     local rows,err=planner(candidate.entries,opts,metadata)
     if not rows then return nil,err end
     local r={label=candidate.label,rows=rows,casts=0,knownCost=0,knownDamage=0,unknownCost=false,unknownDamage=false,order={}}
-    for i,e in ipairs(candidate.entries) do r.order[i]=e.spellz end
+    for _,e in ipairs(candidate.entries) do
+      if e.enabled and key(e.spellz) then r.order[#r.order+1]=e.spellz end
+    end
     local knownMana=opts.mana
     for _,row in ipairs(rows) do
       if row.spell then
@@ -115,7 +152,9 @@ function M.compare(entries, opts, getMeta, planner, optimize, beamSearch)
   end
   local objective=completeDamage and "damage" or "casts"
   local beamNote
-  if reliable and not reserveShortfall and optimize and type(beamSearch)=="function" then
+  if reliable and not reserveShortfall and optimize and type(beamSearch)=="function" and hasArea then
+    beamNote="AREA: comparacao de listas fixas para preservar prioridade e fallback"
+  elseif reliable and not reserveShortfall and optimize and type(beamSearch)=="function" then
     local ok,candidate,why=pcall(beamSearch,eligible,opts,metadata,objective)
     if ok and type(candidate)=="table" then results[#results+1]=candidate
     else beamNote=tostring(ok and why or candidate) end

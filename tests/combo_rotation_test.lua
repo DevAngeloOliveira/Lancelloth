@@ -25,7 +25,7 @@ g_game={isAttacking=function() return attacking end}
 function getDistanceBetween(a,b) return math.max(math.abs(a.x-b.x),math.abs(a.y-b.y)) end
 function getSpectators()
   scans=scans+1;local r={player}
-  for i=1,monsters do r[#r+1]=creature(i%2+1,0,7,100,'monster') end
+  for i=1,monsters do r[#r+1]=creature(3,i-1,7,100,'monster') end
   for i=1,players do r[#r+1]=creature(6,4,7,100,'player') end
   for _,x in ipairs(extra) do r[#r+1]=x end
   return r
@@ -46,8 +46,8 @@ local function tick(t,want)
 end
 c.on=true
 local duplicate=creature(1,0,7,100,'monster')
-eq(engine.countNearbyMonsters({duplicate,duplicate,creature(2,2,7,100,'monster'),creature(3,0,7,100,'monster'),creature(1,0,8,100,'monster'),creature(1,0,7,0,'monster'),player},player:getPosition(),2,getDistanceBetween),2)
-extra={creature(3,0,7,100,'monster'),creature(1,0,8,100,'monster'),creature(1,0,7,0,'monster')}
+eq(engine.countNearbyMonsters({duplicate,duplicate,creature(3,3,7,100,'monster'),creature(4,0,7,100,'monster'),creature(1,0,8,100,'monster'),creature(1,0,7,0,'monster'),player},player:getPosition(),3,getDistanceBetween),2)
+extra={creature(4,0,7,100,'monster'),creature(1,0,8,100,'monster'),creature(1,0,7,0,'monster')}
 tick(0,'one:combo');tick(50,nil);monsters=2;tick(1000,'area:combo');monsters=3;tick(2000,'area:combo')
 cd.area=true;tick(3000,'one:combo');tick(4000,'two:combo');cd.area=nil
 preflight.area='mana_percent';tick(5000,'one:combo');preflight.area='spell_cooldown';tick(6000,'two:combo');preflight.area=nil
@@ -67,5 +67,6 @@ attacking=false;tick(18001,nil);attacking=true;eq(engine.moveEntry(spells,2,1),t
 denied.area='dispatch_failed';tick(18002,nil);denied.area=nil;tick(18003,nil);tick(19002,'area:combo')
 -- No area entries: no spectator query.
 storage.combo.spellzTablez={one,two};local before=scans;tick(20002,'two:combo');eq(scans,before)
-storage.combo=nil;tick(21002,nil)
+storage.combo.spellzTablez={area,one,two};area.spellz='  ';monsters=2;tick(21002,'two:combo');area.spellz='area'
+storage.combo=nil;tick(22002,nil)
 print('PASS: '..checks..' combo rotation assertions (simulated client boundary)')

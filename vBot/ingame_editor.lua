@@ -1178,9 +1178,9 @@ local comboIndex = 0
 local comboDelay = 1000
 local nextComboCast = 0
 local comboUpMacro
-local distance = 2 -- distancia
-local distancia = 2 -- monstros elegiveis, em ambos os modos
-local minAreaPlayers = 3 -- outros jogadores visiveis, somente Combo UP
+local distance = comboEngine.areaRange -- 3 SQM inclusivo
+local distancia = comboEngine.minAreaMonsters
+local minAreaPlayers = comboEngine.minAreaPlayers -- somente Combo UP
 local comboDecision = {}
 
 -- Both modes share the interval and cursor; UP owns dispatch when both are on.
@@ -1599,14 +1599,16 @@ if storage.lancellothLegacyComboLab == true then
       end,
       compare = Lancelloth.Combo.compare,
       scenario = function()
-        local s = {intervalMs=comboDelay, monsters=0, manaUnit="percent"}
+        local s = {intervalMs=comboDelay, monsters=0, visiblePlayers=0, manaUnit="percent"}
         if player and (not g_game.isOnline or g_game.isOnline()) then
           local ok, value = pcall(manapercent)
           if ok and type(value) == "number" then s.mana = value end
           ok, value = pcall(function()
-            return comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
+            local spectators, p = getSpectators(), player:getPosition()
+            return {monsters=comboEngine.countNearbyMonsters(spectators,p,distance,getDistanceBetween),
+              visiblePlayers=comboEngine.countVisiblePlayers(spectators,player,p)}
           end)
-          if ok and type(value) == "number" then s.monsters = value end
+          if ok and type(value) == "table" then s.monsters=value.monsters;s.visiblePlayers=value.visiblePlayers end
         end
         return s
       end
@@ -1701,7 +1703,7 @@ end
   end
 
   combozWindow.dicacombo.onClick = function(widget)
-    modules.corelib.displayInfoBox(tr("Dica!"), "#Edite uma magia dando double click na magia.\n#Area na primeira linha tem prioridade no Combo e no Combo UP com 2 monstros elegiveis em ate 2 SQM. UP tambem aceita 3 outros jogadores visiveis. Se indisponivel, segue a rotacao.\n@Lancelloth")
+    modules.corelib.displayInfoBox(tr("Dica!"), "#Edite uma magia dando double click na magia.\n#Area na primeira linha tem prioridade no Combo e no Combo UP com 2 monstros elegiveis em ate 3 SQM. UP tambem aceita 3 outros jogadores visiveis. Se indisponivel, segue a rotacao.\n@Lancelloth")
   end
 
 
