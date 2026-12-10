@@ -79,6 +79,7 @@ function M.install()
   local scope,clock,readyAt=nil,nil,0
   local due,missing={},{}
   local pending,travel=nil,nil
+  local faulted=false
   local step=1
   local function reset()
     due,missing={},{}
@@ -96,7 +97,7 @@ function M.install()
       s=world..":"..player:getName()
     end
     if s~=scope or (clock and now<clock) then
-      reset();scope=s;readyAt=now+5000
+      reset();faulted=false;scope=s;readyAt=now+5000
     end
     clock=now
     return s~=nil and now>=readyAt
@@ -156,7 +157,7 @@ function M.install()
     return now-missing[k]>=r.absentMs
   end
   local function tick()
-    if not sync() or not cfg.enabled then return end
+    if not sync() or not cfg.enabled or faulted then return end
     if travelTick() then return end
     local recovery=Lancelloth.Recovery
     local r=cfg.regen
@@ -215,14 +216,14 @@ function M.install()
     end
   end
   onTalk(function(name,level,mode,text)
-    if not cfg.enabled or not pending or not sync() or not pending or name~=player:getName() or type(text)~="string" then return end
+    if not cfg.enabled or faulted or not pending or not sync() or not pending or name~=player:getName() or type(text)~="string" then return end
     if now<=pending.expires and clean(text):lower()==pending.spell then
       wait("regen",pending.ms);step=M.advanceRegen(cfg.regen,step);pending=nil
     end
   end)
   macro(150,function()
     local ok,failure=pcall(tick)
-    if not ok then cfg.enabled=false;reset();warn("Lancelloth NDBO: desativado nesta sessao: "..tostring(failure)) end
+    if not ok and not faulted then faulted=true;reset();warn("Lancelloth NDBO: desativado nesta sessao: "..tostring(failure)) end
   end)
   setDefaultTab("Tools")
   UI.Button("NDBO | Configurar",function()
@@ -231,11 +232,11 @@ function M.install()
       if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
       local nextCfg,why=M.validate(value)
       if not nextCfg then warn("Lancelloth NDBO: "..why);return end
-      cfg=nextCfg;storage[key]=nextCfg;reset();readyAt=now+5000
+      cfg=nextCfg;storage[key]=nextCfg;reset();faulted=false;readyAt=now+5000
     end)
   end)
   UI.Button("NDBO | Viajar",function()
-    if not sync() or not cfg.enabled or cfg.travel.npc=="" or cfg.travel.destination=="" or not movementFree() or not nearNpc() then
+    if not sync() or not cfg.enabled or faulted or cfg.travel.npc=="" or cfg.travel.destination=="" or not movementFree() or not nearNpc() then
       warn("Lancelloth NDBO: configure NPC/destino, aproxime-se e desligue Cave/Target");return
     end
     travel={destination=cfg.travel.destination,step=1,at=now}
