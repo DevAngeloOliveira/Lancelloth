@@ -1231,13 +1231,51 @@ do
     end
     assert(cfg,why)
     local controller=model.new(cfg)
-    local open,close=ui.create(controller,profile,function(v) storage[key]=v end)
+    -- Optional passive catch: never send spells or modify the configured gates.
+    local catch
+    local catchOk,catchError=pcall(function()
+      dofile("/vBot/special_catch.lua")
+      local observer=assert(Lancelloth.specialCatch).new()
+      local function context()
+        if not g_game.isOnline() or not player then return nil end
+        local p=type(g_game.getLocalPlayer)=="function" and g_game.getLocalPlayer() or player
+        if not p then return nil end
+        local world=""
+        if type(g_game.getWorldName)=="function" then
+          local success,value=pcall(g_game.getWorldName)
+          if success and type(value)=="string" then world=value end
+        end
+        return #world..":"..world..p:getName(),p,profile()
+      end
+      local api={available=false,cancel=observer.cancel}
+      function api.start(spell,echo)
+        if not api.available then return false,"callback indisponivel" end
+        local scope,id,slot=context()
+        return observer.start(scope,id,slot,now,spell,echo)
+      end
+      function api.read(spell,echo)
+        local scope,id,slot=context()
+        return observer.read(scope,id,slot,now,spell,echo)
+      end
+      if type(onTalk)=="function" then
+        local ok,result=pcall(onTalk,function(name,level,mode,text)
+          if not Lancelloth.ComboSpecial or Lancelloth.ComboSpecial.catch~=api then return end
+          local scope,id,slot=context()
+          if not id then observer.cancel();return end
+          if name==id:getName() then observer.observe(scope,id,slot,now,text) end
+        end)
+        api.available=ok and result~=false
+      end
+      catch=api
+    end)
+    if not catchOk then warn("Especiais CATCH: "..tostring(catchError)) end
+    local open,close=ui.create(controller,profile,function(v) storage[key]=v end,catch)
     assert(type(open)=="function","special editor unavailable")
-    local service={owns=function() return true end,config=controller.config,close=close}
+    local service={owns=function() return true end,config=controller.config,close=close,catch=catch}
     macro(150,function()
       if Lancelloth.ComboSpecial~=service then return end
-      if not player or not g_game.isOnline() then controller.sync(nil,nil,now);return end
-      local index=profile();if not index then return end
+      if not player or not g_game.isOnline() then if catch then catch.cancel() end;controller.sync(nil,nil,now);return end
+      local index=profile();if not index then if catch then catch.cancel() end;return end
       local world=""
       if type(g_game.getWorldName)=="function" then
         local success,value=pcall(g_game.getWorldName)

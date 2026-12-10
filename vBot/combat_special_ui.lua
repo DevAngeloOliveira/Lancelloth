@@ -1,6 +1,6 @@
 -- Native editor, one draft rule at a time. No casts from UI.
 local M={}
-function M.create(controller,profile,commit)
+function M.create(controller,profile,commit,catch)
   local window=setupUI([[
 MainWindow
   size: 610 365
@@ -90,6 +90,21 @@ MainWindow
     color: yellow
 
   Button
+    id: catchStart
+    text: CATCH
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    size: 75 22
+
+  Button
+    id: catchRead
+    text: Ler CATCH
+    anchors.bottom: parent.bottom
+    anchors.left: catchStart.right
+    margin-left: 4
+    size: 90 22
+
+  Button
     id: save
     text: Salvar
     anchors.bottom: parent.bottom
@@ -116,7 +131,7 @@ MainWindow
   assert(window,"special list window unavailable")
   window:hide()
   local fields={}
-  for _,d in ipairs({{"enabled","Ativar magia"},{"spell","Magia"},{"hp","HP alvo (%)"},{"range","Alcance (SQM)"},{"cooldownMs","Cooldown (s)"},{"target","Tipo de alvo"}}) do
+  for _,d in ipairs({{"enabled","Ativar magia"},{"spell","Magia"},{"echo","Eco alternativo"},{"hp","HP alvo (%)"},{"range","Alcance (SQM)"},{"cooldownMs","Cooldown (s)"},{"target","Tipo de alvo"}}) do
     local row=g_ui.createWidget(d[1]=="enabled" and "LbNdboBoolRow" or "LbNdboTextRow",window.fields)
     if d[1]=="enabled" then row.value:setText(d[2]) else row.caption:setText(d[2]) end
     fields[d[1]]=row.value
@@ -126,7 +141,7 @@ MainWindow
   local targetKeys={ambos="both",jogador="player",monstro="monster"}
   local function seconds(ms) return (string.format("%.3f",ms/1000):gsub("0+$",""):gsub("[.,]$","")) end
   local function snapshot()
-    return {enabled=fields.enabled:isChecked(),spell=fields.spell:getText(),hp=fields.hp:getText(),range=fields.range:getText(),cooldownMs=fields.cooldownMs:getText(),target=fields.target:getText()}
+    return {enabled=fields.enabled:isChecked(),spell=fields.spell:getText(),echo=fields.echo:getText(),hp=fields.hp:getText(),range=fields.range:getText(),cooldownMs=fields.cooldownMs:getText(),target=fields.target:getText()}
   end
   local function dirty()
     if not baseline then return false end
@@ -155,7 +170,7 @@ Button
       row.onClick=function() if ready(true) then render(rowIndex) end end
     end
     local r=selected and rules[selected] or {enabled=false,spell="",hp=30,range=5,cooldownMs=3000,target="both"}
-    fields.enabled:setChecked(r.enabled);fields.spell:setText(r.spell)
+    fields.enabled:setChecked(r.enabled);fields.spell:setText(r.spell);fields.echo:setText(r.echo or "")
     fields.hp:setText(tostring(r.hp));fields.range:setText(tostring(r.range))
     fields.cooldownMs:setText(seconds(r.cooldownMs));fields.target:setText(targetNames[r.target])
     baseline=snapshot()
@@ -169,9 +184,30 @@ Button
     if not ok then window.status:setText(tostring(why));return end
     commit(controller.config());render(which);window.status:setText("Configuracao salva.")
   end
+  window.catchStart:setEnabled(catch~=nil and catch.available)
+  window.catchRead:setEnabled(catch~=nil and catch.available)
+  window.catchStart.onClick=function()
+    if not catch or not ready(false) then return end
+    local v=snapshot()
+    local ok,why=catch.start(v.spell,v.echo)
+    window.status:setText(ok and "CATCH: use a magia duas vezes (ate 120 s)." or "CATCH: "..tostring(why))
+  end
+  window.catchRead.onClick=function()
+    if not catch or not ready(false) then return end
+    local v=snapshot()
+    local ms,why=catch.read(v.spell,v.echo)
+    if ms then
+      fields.cooldownMs:setText(seconds(ms))
+      catch.cancel()
+      window.status:setText("Intervalo observado. Revise e salve se desejar.")
+    else
+      local messages={idle="Inicie o CATCH.",waiting_first="Aguardando primeiro eco.",waiting_second="Aguardando segundo eco.",expired="CATCH expirado.",session_changed="Sessao ou perfil alterado.",draft_changed="Magia ou eco alterado. Reinicie CATCH."}
+      window.status:setText(messages[why] or tostring(why))
+    end
+  end
   window.add.onClick=function() if ready(true) then render(nil) end end
   window.discard.onClick=function() if ready(false) then render(selected) end end
-  window.close.onClick=function() if ready(true) then window:hide() end end
+  window.close.onClick=function() if ready(true) then if catch then catch.cancel() end;window:hide() end end
   window.save.onClick=function()
     if not ready(false) then return end
     local v=snapshot()
@@ -179,7 +215,7 @@ Button
     local ms=n and n>=0.15 and n<=3600 and n*1000
     local rounded=ms and math.floor(ms+0.5)
     if not rounded or math.abs(ms-rounded)>0.000001 then window.status:setText("Cooldown invalido (0,15 a 3600 s).");return end
-    local r={enabled=v.enabled,spell=v.spell,hp=tonumber(v.hp),range=tonumber(v.range),cooldownMs=rounded,target=targetKeys[v.target:match("^%s*(.-)%s*$"):lower()]}
+    local r={enabled=v.enabled,spell=v.spell,echo=v.echo,hp=tonumber(v.hp),range=tonumber(v.range),cooldownMs=rounded,target=targetKeys[v.target:match("^%s*(.-)%s*$"):lower()]}
     local rules=controller.config().slots[index]
     local i=selected or #rules+1;rules[i]=r;persist(rules,i)
   end
@@ -196,10 +232,11 @@ Button
   window.up.onClick=function() move(-1) end
   window.down.onClick=function() move(1) end
   return function()
+    if catch then catch.cancel() end
     index=profile();if not index then return warn("Perfil de Combo indisponivel.") end
     local rules=controller.config().slots[index]
     render(#rules>0 and 1 or nil);window:show();window:raise();window:focus()
-  end,function() window:hide() end
+  end,function() if catch then catch.cancel() end;window:hide() end
 end
 Lancelloth=Lancelloth or {};Lancelloth.combatSpecialUI=M
 return M
