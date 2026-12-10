@@ -408,22 +408,12 @@ function M.install()
     stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
     crossingSet=nav.ids(cfg.crossing.ids)
   end
-  -- Read-only runtime snapshot for the control center.
-  function M.snapshot()
-    return {config=M.validate(cfg),faulted=faulted,ready=scope~=nil and now>=readyAt}
-  end
-  M.openPanel=nil
-  M.actions={}
-  local function actionButton(title,fn)
-    M.actions[title]=fn
-    return UI.Button(title,fn)
-  end
   setDefaultTab("Tools")
   if uiModule then
     local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig)
-    if ok and type(open)=="function" then M.openPanel=open;UI.Button("NDBO | Painel",function() open() end) else warn("NDBO: painel indisponivel; use JSON") end
+    if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end
-  actionButton("NDBO | Configurar JSON",function()
+  UI.Button("NDBO | Configurar JSON",function()
     UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. IDs e magias dependem do servidor."},function(text)
       local ok,value=pcall(json.decode,text)
       if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
@@ -432,13 +422,13 @@ function M.install()
       commitConfig(nextCfg)
     end)
   end)
-  actionButton("NDBO | Viajar",function()
+  UI.Button("NDBO | Viajar",function()
     if not sync() or not cfg.enabled or faulted or cfg.travel.npc=="" or cfg.travel.destination=="" or not movementFree() or not nearNpc() then
       warn("Lancelloth NDBO: configure NPC/destino, aproxime-se e desligue Cave/Target");return
     end
     travel={destination=cfg.travel.destination,step=1,at=now}
   end)
-  actionButton("NDBO | Destinos",function()
+  UI.Button("NDBO | Destinos",function()
     if not sync() then return end
     local names={}
     for _,city in ipairs(npcCatalog(false) or {}) do if type(city)=="string" then names[#names+1]=city end end
@@ -449,15 +439,15 @@ function M.install()
       cfg=copy;storage[key]=copy;travel=nil
     end)
   end)
-  actionButton("NDBO | Sense",function()
+  UI.Button("NDBO | Sense",function()
     if not sync() or not cfg.enabled or faulted then return end
     senseCast(g_game.getAttackingCreature())
   end)
-  actionButton("NDBO | Resultado Sense",function()
+  UI.Button("NDBO | Resultado Sense",function()
     if not sync() or not senseResult or now>senseResult.expires then warn("Sense: sem resposta recente");return end
     local r=senseResult;warn(r.name.." | "..(r.distance or "?").." | "..(r.direction or "?").." | SQM: "..tostring(r.sqm or "?"))
   end)
-  actionButton("NDBO | Filtro Battle",function()
+  UI.Button("NDBO | Filtro Battle",function()
     local battle=modules and modules.game_battle
     local buttons=battle and battle.filterPanel and battle.filterPanel.buttons
     if not buttons then warn("Battle: filtros nativos indisponiveis");return end

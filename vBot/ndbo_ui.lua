@@ -104,15 +104,7 @@ function M.create(getConfig,validate,commit)
     commit(result);render();window.status:setText("Configuracao salva.")
   end
   window.close.onClick=function() window:hide() end
-  return function(section)
-    if window:isVisible() and baseline and dirty() then
-      window:raise();window:focus()
-      window.status:setText("Salve ou descarte as alteracoes antes de trocar.")
-      return
-    end
-    if type(section)=="number" and sections[section] then page=section end
-    render();window:show();window:raise();window:focus()
-  end
+  return function() render();window:show();window:raise();window:focus() end
 end
 function M.createHud()
   local interface=modules and modules.game_interface

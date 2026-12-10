@@ -3212,13 +3212,62 @@ perto = tonumber(storage.melee)
     end
 end,hpPanel5)
 
-UI.TextEdit(storage.dist or "id", function(widget, text)   
-  storage.dist = text
-end,hpPanel5)
+-- Native item selectors; retain the existing storage keys and numeric ID contract.
+do
+  local weapons = setupUI([[
+Panel
+  height: 52
+  margin-top: 2
 
-UI.TextEdit(storage.melee or "id", function(widget, text)   
-  storage.melee = text
-end,hpPanel5)
+  Label
+    id: rangedLabel
+    text: Distancia
+    font: verdana-11px-rounded
+    color: #00FFFF
+    text-align: center
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.horizontalCenter
+    height: 15
+
+  Label
+    id: meleeLabel
+    text: Perto
+    font: verdana-11px-rounded
+    color: #00FFFF
+    text-align: center
+    anchors.top: parent.top
+    anchors.left: parent.horizontalCenter
+    anchors.right: parent.right
+    height: 15
+
+  BotItem
+    id: rangedItem
+    anchors.top: rangedLabel.bottom
+    anchors.horizontalCenter: rangedLabel.horizontalCenter
+    margin-top: 2
+    tooltip: Arma para alvo a mais de 1 SQM
+
+  BotItem
+    id: meleeItem
+    anchors.top: meleeLabel.bottom
+    anchors.horizontalCenter: meleeLabel.horizontalCenter
+    margin-top: 2
+    tooltip: Arma para alvo adjacente
+]], hpPanel5)
+
+  local function bindWeaponSlot(slot, key)
+    local id = tonumber(storage[key])
+    if not id or id < 1 or id > 65535 or id % 1 ~= 0 then id = 0 end
+    -- Initialize before binding so loading the panel cannot rewrite legacy values.
+    slot:setItemId(id)
+    slot.onItemChange = function(widget)
+      storage[key] = widget:getItemId()
+    end
+  end
+  bindWeaponSlot(weapons.rangedItem, "dist")
+  bindWeaponSlot(weapons.meleeItem, "melee")
+end
 
         UI.Separator(hpPanel5)
         color= UI.Label("Atacar usando item:",hpPanel5)

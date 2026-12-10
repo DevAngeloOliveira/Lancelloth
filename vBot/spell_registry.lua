@@ -219,10 +219,6 @@ function M.plan(entries, opts, metadata)
   if reserve>0 and not finite(opts.mana) then return nil,"initial chakra required for reserve" end
   if opts.monsters~=nil and (not finite(opts.monsters) or opts.monsters<0) then return nil,"invalid monster count" end
   if opts.minAreaMonsters~=nil and (not finite(opts.minAreaMonsters) or opts.minAreaMonsters<0) then return nil,"invalid area threshold" end
-  if opts.visiblePlayers~=nil and (not finite(opts.visiblePlayers) or opts.visiblePlayers<0) then return nil,"invalid visible players" end
-  if opts.minAreaPlayers~=nil and (not finite(opts.minAreaPlayers) or opts.minAreaPlayers<1) then return nil,"invalid player threshold" end
-  local areaEligible=(opts.monsters or 0)>=(opts.minAreaMonsters or 3)
-    or (opts.minAreaPlayers~=nil and (opts.visiblePlayers or 0)>=opts.minAreaPlayers)
   if not finite((steps-1)*interval) then return nil,"invalid horizon" end
   local simulated=M.new({})
   simulated.sync("simulation",0,"simulation","simulation")
@@ -242,7 +238,7 @@ function M.plan(entries, opts, metadata)
       local e=entries[i]
       if type(e)=="table" and e.enabled==true and
           (e.originz=="COMBO" or (e.originz=="AREA" and opts.allowArea
-            and areaEligible)) then
+            and (opts.monsters or 0)>=(opts.minAreaMonsters or 3))) then
         local meta=simulated.get(e.spellz) or {}
         local available=reserve>0 and math.max(0,mana-reserve) or mana
         local safe=reserve==0 or (finite(meta.manaCost) and mana>=reserve and mana-meta.manaCost>=reserve)
