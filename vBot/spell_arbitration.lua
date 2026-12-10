@@ -1,6 +1,6 @@
 -- Session-local arbitration, no client APIs and no global cooldown.
 local M={}
-local deferred={combo=true,combo_up=true,buff=true,friend_healer=true,anti_paralyze=true,manashield=true,ndbo_special=true}
+local deferred={combo=true,combo_up=true,buff=true,friend_healer=true,anti_paralyze=true,manashield=true,ndbo_special=true,pet_summon=true}
 local recovery={cura=true,fuga=true,mystic_recovery=true,ndbo_regen=true}
 local function finite(t) return type(t)=='number' and t==t and math.abs(t)<math.huge end
 local function key(s) if type(s)=='string' then return s:match('^%s*(.-)%s*$'):lower() end end

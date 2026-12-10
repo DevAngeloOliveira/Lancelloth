@@ -82,7 +82,7 @@ do
             if not arbitration then return false,"arbitration unavailable" end
             arbitration.setEnabled(value);return true
         end
-        local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true, ndbo_special=true}
+        local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true, ndbo_special=true,pet_summon=true}
         function API.canAttempt(spell, source)
             if not sync() then return false, "offline" end
             local percent

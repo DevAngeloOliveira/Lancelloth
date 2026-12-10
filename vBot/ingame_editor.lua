@@ -498,9 +498,8 @@ end
 addCheckBox("summon", "Auto Summon", false, leftPanel, "Quando seu summon morrer, vai usar a magia novamente.")
 if true then
 
-local summonName = (storage.summonnome)
-
 function isSummonOnScreen()
+    local summonName = storage.summonnome
     for _, spec in ipairs(getSpectators()) do
         if not spec:isPlayer() and spec:getName() == summonName then
      return true
@@ -509,6 +508,7 @@ function isSummonOnScreen()
 end
 
 Summon = macro(10000, function()
+if Lancelloth and Lancelloth.PetManager then return end
 if settings.summon then
       if not isSummonOnScreen() then
           say(storage.summonmagia)
@@ -536,6 +536,13 @@ cor:setFont("verdana-11px-rounded")
 UI.TextEdit(storage.summonnome or "Nome do Summon", function(widget, text)   
   storage.summonnome = text
 end,leftPanel)
+
+-- Consolidated Pet/Summon controller; native legacy fields stay intact.
+local petOk,petError=pcall(function()
+  dofile("/vBot/pet_manager_client.lua")
+  assert(Lancelloth.petManagerClient.install(settings,leftPanel),"Pet Manager unavailable")
+end)
+if not petOk then warn("Pet Manager fallback: "..tostring(petError)) end
 
 
 
@@ -608,6 +615,17 @@ addCheckBox("followr", "Follow Ataque", false, leftPanel, "Vai seguir o jogador 
 if true then
 end
 
+Lancelloth=Lancelloth or {}
+Lancelloth.LegacyFollowActive=function() return settings.followz==true or settings.followr==true end
+local function lbFollowDispatch(owner,fn,...)
+  local movement=Lancelloth.Movement
+  if movement and movement.isEnabled() then
+    local ok,result=movement.dispatch(owner,fn,...)
+    if not ok then return false end
+    return result
+  end
+  return fn(...)
+end
 local followChange = macro(200, function()
 if settings.followz then
 local followw= storage[followName].player 
@@ -616,7 +634,7 @@ local followw= storage[followName].player
     end
     for _, followcreature in ipairs(g_map.getSpectators(pos(), false)) do
         if (followcreature:getName() == followw and getDistanceBetween(pos(), followcreature:getPosition()) <= 8) then
-            g_game.follow(followcreature)
+            lbFollowDispatch("legacy_follow",g_game.follow,followcreature)
         end
     end
   end
@@ -636,7 +654,7 @@ if settings.followr then
     if not p then
         return
     end
-    if autoWalk(p, 20, { ignoreNonPathable = true, precision = 1 }) then
+    if lbFollowDispatch("legacy_follow_attack",autoWalk,p,20,{ ignoreNonPathable = true, precision = 1 }) then
         delay(100)
     end
   end

@@ -148,6 +148,15 @@ function M.install()
     return CaveBot and CaveBot.isOn and not CaveBot.isOn()
       and TargetBot and TargetBot.isOn and not TargetBot.isOn()
   end
+  local function movementDispatch(owner,fn,...)
+    local movement=Lancelloth.Movement
+    if movement and movement.isEnabled() then
+      local ok,result=movement.dispatch(owner,fn,...)
+      if not ok then return false end
+      return result
+    end
+    return fn(...)
+  end
   local function nearNpc()
     local npc=getCreatureByName(cfg.travel.npc)
     if not npc or not npc:isNpc() then return nil end
@@ -175,24 +184,24 @@ function M.install()
       local special=crossingItem(p)
       if special and d<=1 then
         local id=special:getId()
-        if id==1948 then return use(special)~=false end
-        if id==386 and d==0 and r.spell~="" then return cast(r.spell,"ndbo_crossing") end
+        if id==1948 then return movementDispatch("ndbo_stairs",use,special)~=false end
+        if id==386 and d==0 and r.spell~="" then return movementDispatch("ndbo_stairs",cast,r.spell,"ndbo_crossing") end
         if id~=386 and r.item>=100 and findItem(r.item) then
           local gate=Lancelloth.InventoryGate
-          if gate and gate.dispatch then return gate.dispatch("ndbo","crossing",1000,useWith,r.item,special)==true end
+          if gate and gate.dispatch then return movementDispatch("ndbo_stairs",gate.dispatch,"ndbo","crossing",1000,useWith,r.item,special)==true end
         end
       elseif not it and d==0 and transition.toZ then
         local spell=transition.toZ<p.z and r.up or r.down
-        if spell~="" then return cast(spell,"ndbo_crossing") end
+        if spell~="" then return movementDispatch("ndbo_stairs",cast,spell,"ndbo_crossing") end
       end
     end
     if not it then
-      if transition and r.enabled and d>0 then return autoWalk(p,12,{precision=0,ignoreNonPathable=false})==true end
+      if transition and r.enabled and d>0 then return movementDispatch("ndbo_stairs",autoWalk,p,12,{precision=0,ignoreNonPathable=false})==true end
       return false
     end
-    if d<=1 and cfg.stairs.useItem then return use(it)~=false end
+    if d<=1 and cfg.stairs.useItem then return movementDispatch("ndbo_stairs",use,it)~=false end
     if d==0 then return false end
-    return autoWalk(p,12,{precision=0,ignoreNonPathable=true})==true
+    return movementDispatch("ndbo_stairs",autoWalk,p,12,{precision=0,ignoreNonPathable=true})==true
   end
   local function dodgeStep()
     local r=cfg.dodge
@@ -205,7 +214,7 @@ function M.install()
       local tile=g_map.getTile(q)
       if tile and tile:isWalkable(false) and tile:isPathable() and not nav.hasEffect(tile,r.effect) and not allowedStair(q) then
         local path=findPath(p,q,1,{precision=0})
-        if path and #path==1 and autoWalk(path) then return true end
+        if path and #path==1 and movementDispatch("ndbo_dodge",autoWalk,path) then return true end
       end
     end
     return true
@@ -330,6 +339,7 @@ function M.install()
     if r.enabled and available("speed") and (isParalyzed() or not hasHaste()) then
       wait("speed",r.cooldownMs);cast(r.spell,"ndbo_speed");return
     end
+    if not Lancelloth.PetManager then
     for _,k in ipairs({"summon1","summon2","summon3"}) do
       r=cfg[k]
       if r.enabled and available(k) and absent(k,r,r.count) then
@@ -340,6 +350,7 @@ function M.install()
     if r.enabled and available("pet") and absent("pet",r,1) then
       wait("pet",r.cooldownMs);item(r.item,false);return
     end
+    end -- owned by Pet Manager when installed
     r=cfg.exp
     if r.enabled and available("exp") then
       wait("exp",5000)
@@ -358,7 +369,7 @@ function M.install()
         local p,q=player:getPosition(),target:getPosition()
         if p.z==q.z and getDistanceBetween(p,q)>r.distance then
           wait("follow",r.cooldownMs)
-          autoWalk(q,15,{precision=r.distance,ignoreNonPathable=false})
+          movementDispatch("ndbo_follow",autoWalk,q,15,{precision=r.distance,ignoreNonPathable=false})
         end
       end
     end
@@ -420,7 +431,7 @@ function M.install()
     local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig,{exclude=function(i)
       local R=Lancelloth.Recovery
       local special=Lancelloth.ComboSpecial
-      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns()) or (i==16 and Lancelloth.TravelSystemV2==true)
+      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns()) or (i==16 and Lancelloth.TravelSystemV2==true) or (i>=6 and i<=9 and Lancelloth.PetManager~=nil)
     end})
     if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end

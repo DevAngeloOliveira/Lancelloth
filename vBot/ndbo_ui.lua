@@ -56,14 +56,14 @@ local function parseValue(index,k,v)
   if math.abs(ms-rounded)>0.000001 then return nil end
   return rounded
 end
-function M.applySection(current,index,values,validate)
-  local section=sections[index]
+function M.applySection(current,index,values,validate,customSections)
+  local section=(customSections or sections)[index]
   if not section or type(values)~="table" then return nil,"secao invalida" end
   local draft=copy(current)
   local target=section[2] and draft[section[2]] or draft
   for _,k in ipairs(section[3]) do
     local v=values[k]
-    if type(target[k])=="number" then v=parseValue(index,k,v) end
+    if type(target[k])=="number" then v=parseValue(customSections and 0 or index,k,v) end
     if type(v)~=type(target[k]) then return nil,"campo invalido: "..k end
     target[k]=v
   end
@@ -71,10 +71,12 @@ function M.applySection(current,index,values,validate)
 end
 function M.create(getConfig,validate,commit,options)
   options=options or {}
+  local sectionList=options.sections or sections
+  local function fieldLabel(k) return (options.labels and options.labels[k]) or labels[k] or k end
   local pages={}
   local function refreshPages()
     pages={}
-    for i=1,#sections do
+    for i=1,#sectionList do
       if (not options.only or options.only==i) and (not options.exclude or not options.exclude(i)) then pages[#pages+1]=i end
     end
   end
@@ -87,7 +89,7 @@ function M.create(getConfig,validate,commit,options)
   local baseline
   local function render()
     baseline=getConfig()
-    local section=sections[pages[page]]
+    local section=sectionList[pages[page]]
     local data=section[2] and baseline[section[2]] or baseline
     window.fields:destroyChildren();fields={}
     window.heading:setText(section[1].." ("..page.."/"..#pages..")")
@@ -97,14 +99,18 @@ function M.create(getConfig,validate,commit,options)
       local row
       if type(v)=="boolean" then
         row=g_ui.createWidget("LbNdboBoolRow",window.fields)
-        row.value:setText(labels[k] or k)
+        row.value:setText(fieldLabel(k))
         row.value:setChecked(v)
+      elseif options.itemPicker and k=="item" then
+        row=g_ui.createWidget("LbNdboItemRow",window.fields)
+        row.caption:setText(fieldLabel(k));row.value:setItemId(v)
       else
         row=g_ui.createWidget("LbNdboTextRow",window.fields)
-        row.caption:setText(specialSeconds(pages[page],k) and "Cooldown (s)" or labels[k] or k)
-        row.value:setText(displayValue(pages[page],k,v))
+        local i=options.sections and 0 or pages[page]
+        row.caption:setText(specialSeconds(i,k) and "Cooldown (s)" or fieldLabel(k))
+        row.value:setText(displayValue(i,k,v))
       end
-      fields[k]={widget=row.value,kind=type(v)}
+      fields[k]={widget=row.value,kind=options.itemPicker and k=="item" and "item" or type(v)}
     end
     window.previous:setEnabled(page>1)
     window.next:setEnabled(page<#pages)
@@ -113,15 +119,16 @@ function M.create(getConfig,validate,commit,options)
     local out={}
     for k,f in pairs(fields) do
       if f.kind=="boolean" then out[k]=f.widget:isChecked()
+      elseif f.kind=="item" then out[k]=f.widget:getItemId()
       else out[k]=f.widget:getText() end
     end
     return out
   end
   local function dirty()
-    local section=sections[pages[page]]
+    local section=sectionList[pages[page]]
     local data=section[2] and baseline[section[2]] or baseline
     for k,v in pairs(values()) do
-      if type(data[k])=="number" then v=parseValue(pages[page],k,v) end
+      if type(data[k])=="number" then v=parseValue(options.sections and 0 or pages[page],k,v) end
       if data[k]~=v then return true end
     end
     return false
@@ -134,7 +141,7 @@ function M.create(getConfig,validate,commit,options)
   window.next.onClick=function() go(1) end
   window.discard.onClick=render
   window.save.onClick=function()
-    local result,err=M.applySection(getConfig(),pages[page],values(),validate)
+    local result,err=M.applySection(getConfig(),pages[page],values(),validate,options.sections)
     if not result then window.status:setText(tostring(err));return end
     commit(result);render();window.status:setText("Configuracao salva.")
   end
