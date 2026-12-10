@@ -51,13 +51,15 @@ function M.new(core,env)
     if sync() and scheduler then scheduler.tick() end
   end
   function api.capabilities()
-    local out={clock=type(env.clock)=="function",session=type(env.session)=="function",macro=type(env.macro)=="function"}
+    local out={clock=type(env.clock)=="function",clockSource=env.clockSource,session=type(env.session)=="function",macro=type(env.macro)=="function"}
     for kind in pairs(eventNames) do out[kind]=type(env[kind])=="function" end
     return out
   end
   function api.start()
     if active then return true end
-    if not finite(call(env.clock)) or type(env.session)~="function" or type(env.macro)~="function" then return false,"required API unavailable" end
+    if not finite(call(env.clock)) then return false,"clock unavailable (g_clock.realMillis / now)" end
+    if type(env.session)~="function" then return false,"session API unavailable (g_game)" end
+    if type(env.macro)~="function" then return false,"macro API unavailable" end
     if not attempted then
       attempted=true
       local ok,value=pcall(env.macro,50,pulse)
@@ -106,7 +108,13 @@ function M.install(namespace)
   if namespace.Runtime then return namespace.Runtime end
   local core=assert(namespace.runtimeCore,"runtime core missing")
   local env={warn=warn,macro=macro}
-  if g_clock and type(g_clock.realMillis)=="function" then env.clock=g_clock.realMillis end
+  -- OTCv8 bot executor exposes now (ms), but may omit g_clock from its sandbox.
+  -- Choose one source per installation: never mix different clock epochs.
+  if g_clock and finite(call(g_clock.realMillis)) then
+    env.clock=g_clock.realMillis;env.clockSource="g_clock.realMillis"
+  else
+    env.clock=function() return now end;env.clockSource="now"
+  end
   if g_game and type(g_game.isOnline)=="function" and type(g_game.getLocalPlayer)=="function" then
     env.session=function()
       if not g_game.isOnline() then return nil end
