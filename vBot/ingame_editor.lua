@@ -363,30 +363,37 @@ end
 
 UI.Separator()
 
-addCheckBox("bless", "Auto Bless", false, rightPanel, "Fala !bless ao entrar no game.")
-if true then
-  local blessed = false
-  onTextMessage(function(mode,text) 
-    if not settings.bless then return end
-    
-    text = text:lower()
-
-    if text == "you already have all blessings." then
-      blessed = true
+addCheckBox("bless", "Auto Bless", false, rightPanel, "Compra !bless somente quando nao possui blessings. Sem repeticao automatica apos falha.")
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/auto_bless.lua")
+    local controller=assert(Lancelloth.autoBless).new(function() return say("!bless") end,warn)
+    local function session()
+      if not g_game.isOnline() then return nil end
+      local p=type(g_game.getLocalPlayer)=="function" and g_game.getLocalPlayer() or player
+      if not p then return nil end
+      local world=""
+      if type(g_game.getWorldName)=="function" then
+        local success,value=pcall(g_game.getWorldName)
+        if success and type(value)=="string" then world=value end
+      end
+      return #world..":"..world..p:getName(),p
     end
+    onTextMessage(function(mode,text)
+      if not settings.bless then return end
+      local key,p=session()
+      if key then controller.observe(key,p,now,text) end
+    end)
+    macro(500,function()
+      if not settings.bless then controller.tick(false);return end
+      local key,p=session()
+      if not key then controller.tick(false);return end
+      local success,mask=pcall(function() return p:getBlessings() end)
+      controller.tick(true,key,p,now,success and mask or nil)
+    end)
+    Lancelloth.AutoBless={status=controller.status}
   end)
-  if settings.bless then
-    if player:getBlessings() == 0 then
-      say("!bless")
-      schedule(2000, function() 
-          if g_game.getClientVersion() > 1000 then
-            if not blessed and player:getBlessings() == 0 then
-                warn("!! Blessings not bought !!")
-            end
-          end
-      end)
-    end
-  end
+  if not ok then warn("Auto Bless indisponivel: "..tostring(err)) end
 end
 
 addCheckBox("boll", "Auto Bol", false, rightPanel, "Fala !bol quando nao haver nada no slot do ring.")
