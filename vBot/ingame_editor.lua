@@ -1204,6 +1204,77 @@ comboUpMacro = upzs
 
 upicone = addIcon("UP", {item=2137, text="UP"},upzs)
 
+-- Multi-rule Especiais, sharing the existing Combo profile selector.
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/combat_special.lua")
+    dofile("/vBot/combat_special_list.lua")
+    dofile("/vBot/combat_special_ui.lua")
+    local old=assert(Lancelloth.combatSpecial)
+    local model=assert(Lancelloth.combatSpecialList)
+    local ui=assert(Lancelloth.combatSpecialUI)
+    local function profile()
+      local cfg=storage[combozPanelName]
+      local root=cfg and cfg.comboProfiles
+      if root==nil then return 1 end
+      local i=root.current
+      if type(i)=="number" and i>=1 and i<=10 and i%1==0 then return i end
+    end
+    local key="lancellothCombatSpecialV2"
+    local cfg,why
+    if storage[key]~=nil then cfg,why=model.validate(storage[key])
+    else
+      local legacy
+      if storage.lancellothCombatSpecialV1~=nil then legacy,why=old.validate(storage.lancellothCombatSpecialV1)
+      else legacy,why=old.fromLegacy(storage.lancellothNdboExtensionsV1) end
+      assert(legacy,why);cfg,why=model.migrate(legacy,profile())
+    end
+    assert(cfg,why)
+    local controller=model.new(cfg)
+    local open,close=ui.create(controller,profile,function(v) storage[key]=v end)
+    assert(type(open)=="function","special editor unavailable")
+    local service={owns=function() return true end,config=controller.config,close=close}
+    macro(150,function()
+      if Lancelloth.ComboSpecial~=service then return end
+      if not player or not g_game.isOnline() then controller.sync(nil,nil,now);return end
+      local index=profile();if not index then return end
+      local world=""
+      if type(g_game.getWorldName)=="function" then
+        local success,value=pcall(g_game.getWorldName)
+        if success and type(value)=="string" then world=value end
+      end
+      if not controller.sync(#world..":"..world..player:getName(),player,now) then return end
+      local S=Lancelloth.Spells
+      if not S or not S.canAttempt or not S.tryCast then return end
+      local target=g_game.getAttackingCreature()
+      if not target or isInPz() then return end
+      local p,q=player:getPosition(),target:getPosition()
+      if not p or not q or p.z~=q.z then return end
+      local kind=target:isPlayer() and "player" or (target:isMonster() and "monster" or nil)
+      if not kind then return end
+      local state={pz=false,sameFloor=true,hp=target:getHealthPercent(),distance=getDistanceBetween(p,q),target=kind}
+      controller.tick(index,state,now,function(spell)
+        local R=Lancelloth.Recovery
+        if not R then return false,"recovery unavailable" end
+        local preview=R.hasDispatchableSpell or R.hasEligibleSpell
+        if type(preview)=="function" then
+          local success,pending=pcall(preview)
+          if not success or pending then return false,"recovery_priority" end
+        end
+        return S.canAttempt(spell,"ndbo_special")
+      end,function(spell)
+        if profile()~=index or g_game.getAttackingCreature()~=target then return false,"target_changed" end
+        return S.tryCast(spell,"ndbo_special")
+      end)
+    end)
+    assert(UI.Button("Especiais",open,cmbPanel),"special button unavailable")
+    if storage[key]==nil then storage[key]=controller.config() end
+    Lancelloth.ComboSpecial=service
+  end)
+  if not ok then warn("Especiais V2: "..tostring(err).."; usando editor anterior") end
+end
+
+if not Lancelloth.ComboSpecial then
 -- Existing NDBO special, absorbed into the Combo panel without changing rotation.
 do
   local ok,err=pcall(function()
@@ -1265,6 +1336,8 @@ do
   end)
   if not ok then warn("Especiais: "..tostring(err).."; adaptador anterior preservado") end
 end
+
+end -- previous single-rule editor fallback
 
 -- Read-only diagnostic of the existing Combo list. No spells are cast.
 Lancelloth = Lancelloth or {}
@@ -1355,6 +1428,7 @@ Panel
       local target = ((index - 1 + delta) % 10) + 1
       local ok, why = profiles.select(target)
       if not ok then return warn("Combo: " .. tostring(why)) end
+      if Lancelloth.ComboSpecial and Lancelloth.ComboSpecial.close then Lancelloth.ComboSpecial.close() end
       -- Cancel unsaved form edits; never carry them into another list.
       cbCancelar()
       combozWindow.spellzsz.spellzFormula:setText("")
