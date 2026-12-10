@@ -314,7 +314,8 @@ function M.install()
     if tracked then trackedId=tracked:getId() elseif not transition then trackedId=nil end
     if dodgeStep() or stairsTick() then return end
     r=cfg.special
-    if r.enabled and t and available("special") then
+    local special=Lancelloth.ComboSpecial
+    if r.enabled and not (special and special.owns and special.owns()) and t and available("special") then
       local p,q=player:getPosition(),t:getPosition()
       if p.z==q.z and getDistanceBetween(p,q)<=r.range and t:getHealthPercent()<=r.hp then
         wait("special",r.cooldownMs);cast(r.spell,"ndbo_special");return
@@ -413,12 +414,13 @@ function M.install()
   if uiModule then
     local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig,{exclude=function(i)
       local R=Lancelloth.Recovery
-      return i==2 and R and R.regenOwned and R.regenOwned()
+      local special=Lancelloth.ComboSpecial
+      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns())
     end})
     if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end
   UI.Button("NDBO | Configurar JSON",function()
-    UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. Regen Duplo integrado: configure em HP > Curas quando disponivel."},function(text)
+    UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. Regen Duplo: HP > Curas; Especiais: Combo, quando integrados."},function(text)
       local ok,value=pcall(json.decode,text)
       if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
       local nextCfg,why=M.validate(value)

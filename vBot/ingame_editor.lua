@@ -1204,6 +1204,68 @@ comboUpMacro = upzs
 
 upicone = addIcon("UP", {item=2137, text="UP"},upzs)
 
+-- Existing NDBO special, absorbed into the Combo panel without changing rotation.
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/combat_special.lua")
+    if not Lancelloth.ndboUI then dofile("/vBot/ndbo_ui.lua") end
+    local M=assert(Lancelloth.combatSpecial)
+    local UIConfig=assert(Lancelloth.ndboUI)
+    local key="lancellothCombatSpecialV1"
+    local cfg,why
+    if storage[key]~=nil then cfg,why=M.validate(storage[key])
+    else cfg,why=M.fromLegacy(storage.lancellothNdboExtensionsV1) end
+    assert(cfg,why)
+    local controller=M.new(cfg)
+    local open=UIConfig.create(function() return {special=controller.config()} end,
+      function(v)
+        local c,reason=M.validate(v.special)
+        if not c then return nil,reason end
+        return {special=c}
+      end,
+      function(v)
+        assert(controller.configure(v.special));storage[key]=controller.config()
+      end,{only=3,title="Especiais | Combo"})
+    assert(type(open)=="function","special editor unavailable")
+    local button=UI.Button("Especiais",open,cmbPanel)
+    assert(button,"special button unavailable")
+    button:setTooltip("Magia por HP do alvo, alcance e cooldown. Independente de Combo e Combo UP.")
+    macro(150,function()
+      if not player or not g_game.isOnline() then controller.sync(nil,nil,now);return end
+      if not controller.config().enabled then return end
+      local world=""
+      if type(g_game.getWorldName)=="function" then
+        local success,value=pcall(g_game.getWorldName)
+        if success and type(value)=="string" then world=value end
+      end
+      if not controller.sync(#world..":"..world..player:getName(),player,now) then return end
+      local S=Lancelloth.Spells
+      if not S or not S.canAttempt or not S.tryCast then return end
+      local target=g_game.getAttackingCreature()
+      if not target or isInPz() then return end
+      local p,q=player:getPosition(),target:getPosition()
+      if not p or not q or p.z~=q.z then return end
+      local state={pz=false,sameFloor=true,hp=target:getHealthPercent(),distance=getDistanceBetween(p,q)}
+      controller.tick(state,now,function(spell)
+        local R=Lancelloth.Recovery
+        if not R then return false,"recovery unavailable" end
+        local preview=R.hasDispatchableSpell or R.hasEligibleSpell
+        if type(preview)=="function" then
+          local success,pending=pcall(preview)
+          if not success or pending then return false,"recovery_priority" end
+        end
+        return S.canAttempt(spell,"ndbo_special")
+      end,function(spell)
+        if g_game.getAttackingCreature()~=target then return false,"target_changed" end
+        return S.tryCast(spell,"ndbo_special")
+      end)
+    end)
+    if storage[key]==nil and storage.lancellothNdboExtensionsV1~=nil then storage[key]=controller.config() end
+    Lancelloth.ComboSpecial={owns=function() return true end,config=controller.config}
+  end)
+  if not ok then warn("Especiais: "..tostring(err).."; adaptador anterior preservado") end
+end
+
 -- Read-only diagnostic of the existing Combo list. No spells are cast.
 Lancelloth = Lancelloth or {}
 Lancelloth.Combo = Lancelloth.Combo or {}

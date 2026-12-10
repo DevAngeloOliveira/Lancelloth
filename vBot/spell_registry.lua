@@ -152,7 +152,7 @@ function M.new(storage)
     gap=ms;return true
   end
   function api.getSharedGap() return gap end
-  function api.canAttempt(spell,time,mana)
+  function api.canAttempt(spell,time,mana,manaPercent)
     local k=key(spell)
     if not scope or not k or not finite(time) then return false,"invalid session or spell" end
     local meta,err=api.get(spell)
@@ -160,6 +160,12 @@ function M.new(storage)
     if not meta and err=="world and character required" then meta={} end
     if not meta then return false,err end
     if meta.manaCost and meta.manaCost>0 and (not finite(mana) or mana<meta.manaCost) then return false,"mana" end
+    -- Manual percentage costs are in percentage points of maximum chakra.
+    -- Never infer them from raw mana or from observed net mana changes.
+    if meta.manaCostPercent and meta.manaCostPercent>0 then
+      if not finite(manaPercent) or manaPercent<0 or manaPercent>100 then return false,"mana_percent_unknown" end
+      if manaPercent<meta.manaCostPercent then return false,"mana_percent" end
+    end
     if lastAny and time-lastAny<gap then return false,"shared_gap" end
     local last=attempts[k]
     if last and time-last< (meta.cooldownMs or 0) then return false,"spell_cooldown" end
