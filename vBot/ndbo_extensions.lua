@@ -322,7 +322,10 @@ function M.install()
     local t=g_game.getAttackingCreature()
     if sensePending and now>sensePending.expires then sensePending=nil end
     local tracked
-    if cfg.follow.enabled then
+    local attackFollow=Lancelloth.AttackFollow
+    local attackOwns=attackFollow and attackFollow.active()
+    if attackOwns then transition=nil;trackedId=nil end
+    if cfg.follow.enabled and not attackOwns then
       if cfg.follow.attackTarget then tracked=t elseif cfg.follow.name~="" then tracked=getCreatureByName(cfg.follow.name) end
     end
     if tracked then trackedId=tracked:getId() elseif not transition then trackedId=nil end
@@ -363,7 +366,7 @@ function M.install()
     end
     if cfg.sense.auto and cfg.sense.enabled and not sensePending and senseCast(t) then return end
     r=cfg.follow
-    if r.enabled and movementFree() and available("follow") then
+    if r.enabled and not attackOwns and movementFree() and available("follow") then
       local target=r.attackTarget and t or (r.name~="" and getCreatureByName(r.name) or nil)
       if target and target~=player then
         local p,q=player:getPosition(),target:getPosition()
@@ -375,6 +378,8 @@ function M.install()
     end
   end
   onCreaturePositionChange(function(creature,newPos,oldPos)
+    local attackFollow=Lancelloth.AttackFollow
+    if attackFollow and attackFollow.active() then return end
     if not cfg.enabled or faulted or not cfg.follow.enabled or not cfg.stairs.enabled or not cfg.stairs.followFloors or not trackedId then return end
     if not sync() or not trackedId or creature:getId()~=trackedId or not newPos or not oldPos or newPos.z==oldPos.z then return end
     if oldPos.z==player:getPosition().z and (allowedStair(oldPos) or crossingItem(oldPos) or (cfg.crossing.enabled and math.abs(newPos.z-oldPos.z)==1)) then transition={pos={x=oldPos.x,y=oldPos.y,z=oldPos.z},toZ=newPos.z,expires=now+5000} end

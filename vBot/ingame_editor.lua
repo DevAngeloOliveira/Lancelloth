@@ -633,6 +633,15 @@ do
   end)
   if not ok then warn("Follow fallback: "..tostring(err)) end
 end
+-- Optional selected-target pursuit, independent of the named Follow controls.
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/attack_follow_client.lua")
+    assert(Lancelloth.attackFollowClient.install(settings),"Attack Follow unavailable")
+    addCheckBox("attackFollowTotal","Attack Follow Total",false,leftPanel,"Segue o alvo atacado. Desligue Follow, Follow Ataque, CaveBot e TargetBot. Nao reinicia ataques cancelados.")
+  end)
+  if not ok then warn("Attack Follow: "..tostring(err)) end
+end
 local followChange = macro(200, function()
 if Lancelloth.NamedFollow then return end
 if settings.followz then

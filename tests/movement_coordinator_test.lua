@@ -35,4 +35,10 @@ local ns={LegacyFollowActive=function() return false end};local a=M.install(ns);
 now=51;TargetBot.isOn=function() return true end;ok,result=a.dispatch('ndbo_dodge',action);eq(ok,false);eq(result,'route_busy')
 now=52;TargetBot=nil;ok,result=a.dispatch('ndbo_follow',action);eq(ok,false);eq(result,'route_busy');eq(a.dispatch('legacy_follow_attack',action),true)
 now=53;g_game.isOnline=function() return false end;ok,result=a.dispatch('legacy_follow',action);eq(ok,false);eq(result,'offline')
+ctx.id=id;ctx.time=200;ctx.routeBusy=false;ctx.nativeFollow=false;ctx.legacyFollow=false;ctx.attackFollow=true
+deny('ndbo_follow','attack_follow');eq(dispatch('attack_follow_total'),true);deny('attack_follow_total','same_cycle')
+ctx.time=201;ctx.routeBusy=true;deny('attack_follow_total','route_busy');ctx.routeBusy=false
+ctx.nativeFollow=true;deny('attack_follow_total','native_follow');ctx.nativeFollow=false
+ctx.legacyFollow=true;deny('attack_follow_total','legacy_follow');ctx.legacyFollow=false
+ctx.attackFollow=false;deny('attack_follow_total','attack_follow_disabled');eq(dispatch('ndbo_follow'),true)
 print('PASS: '..n..' movement coordinator assertions')

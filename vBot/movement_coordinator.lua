@@ -1,7 +1,7 @@
 -- Same-cycle dispatch arbitration for integrated auxiliary movement producers.
 -- This is not a path planner or a server acknowledgement.
 local M={}
-local owners={legacy_follow=true,legacy_follow_attack=true,ndbo_follow=true,ndbo_stairs=true,ndbo_dodge=true}
+local owners={legacy_follow=true,legacy_follow_attack=true,ndbo_follow=true,ndbo_stairs=true,ndbo_dodge=true,attack_follow_total=true}
 local function finite(t) return type(t)=='number' and t==t and math.abs(t)<math.huge end
 function M.new()
   local api,id,tick,lastOwner,busy={},nil,nil,nil,false
@@ -16,6 +16,12 @@ function M.new()
       if ctx.routeBusy~=false then return false,'route_busy' end
       if ctx.nativeFollow~=false then return false,'native_follow' end
       if owner=='ndbo_follow' and ctx.legacyFollow~=false then return false,'legacy_follow' end
+      if owner=='ndbo_follow' and ctx.attackFollow==true then return false,'attack_follow' end
+    elseif owner=='attack_follow_total' then
+      if ctx.routeBusy~=false then return false,'route_busy' end
+      if ctx.nativeFollow~=false then return false,'native_follow' end
+      if ctx.legacyFollow~=false then return false,'legacy_follow' end
+      if ctx.attackFollow~=true then return false,'attack_follow_disabled' end
     elseif owner=='legacy_follow_attack' and ctx.nativeFollow==true then return false,'native_follow' end
     if lastOwner then return false,'same_cycle' end
     return true
@@ -63,7 +69,7 @@ function M.install(namespace)
     local routeBusy
     if cave==true or target==true then routeBusy=true
     elseif cave==false and target==false then routeBusy=false end
-    return {id=p,time=now,routeBusy=routeBusy,nativeFollow=flag(g_game.isFollowing),legacyFollow=flag(namespace.LegacyFollowActive)}
+    return {id=p,time=now,routeBusy=routeBusy,nativeFollow=flag(g_game.isFollowing),legacyFollow=flag(namespace.LegacyFollowActive),attackFollow=flag(namespace.AttackFollow and namespace.AttackFollow.active)}
   end)
   namespace.Movement=api;return api
 end
