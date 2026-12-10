@@ -1129,17 +1129,19 @@ color:setFont("verdana-11px-rounded")
 -- One cancellable sequence, with no scheduled cast callbacks surviving a toggle.
 do
   local step, started, nextCycle, scope, lastTime = 0, 0, 0, nil, nil
+  local deferredStep=false
   local formulas = {}
   local offsets = {0, 1200, 1400}
   local function reset()
     step, started, nextCycle, scope, lastTime = 0, 0, 0, nil, nil
+    deferredStep=false
     formulas = {}
   end
   local function attempt(spell)
     if type(spell) ~= "string" or not spell:match("%S") then return end
     if canCast and not canCast(spell) then return end
     if Lancelloth and Lancelloth.Spells then
-      Lancelloth.Spells.tryCast(spell, "buff")
+      return Lancelloth.Spells.tryCast(spell, "buff")
     else
       say(spell)
     end
@@ -1162,7 +1164,10 @@ do
     if formulas[1] ~= (storage.buff or "") or formulas[2] ~= (storage.buff2 or "")
         or formulas[3] ~= (storage.buff3 or "") then reset(); return end
     if now < started + offsets[step] then return end
-    attempt(formulas[step])
+    local sent,reason=attempt(formulas[step])
+    local transient=reason=="recovery_priority" or reason=="recovery_tick" or reason=="shared_gap" or reason=="same_tick_spell"
+    if not sent and transient and now<started+offsets[step]+2000 then deferredStep=true;return end
+    if deferredStep then started=now-offsets[step];deferredStep=false end
     step = step + 1
     if step > #offsets then step = 0; nextCycle = now + 1000 end
   end)
@@ -1955,6 +1960,10 @@ Lancelloth.Recovery = {
       and S~=nil and type(S.canAttempt)=="function" and type(S.tryCast)=="function"
   end,
   hasEligibleSpell = function() return lbRunRecovery("spell", true) == true end,
+  hasDispatchableSpell = function()
+    return (not lbRecoveryDispatch or (lbRecoveryDispatch.canEvaluate and lbRecoveryDispatch.canEvaluate("spell")))
+      and lbRunRecovery("spell", true)==true
+  end,
   applyMysticPreset = function(panelOrTable)
     if type(panelOrTable) == "table" then
       return recoveryEngine.applyMysticPreset(panelOrTable)

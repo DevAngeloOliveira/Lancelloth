@@ -1,0 +1,27 @@
+local M=dofile('vBot/spell_arbitration.lua')
+local a=M.new()
+local n=0
+local function eq(x,y) assert(x==y,tostring(x)..' ~= '..tostring(y));n=n+1 end
+local function allowed(spell,source,preview) return a.canAttempt(spell,source,preview) end
+local function denied(spell,source,preview,reason) local ok,why=allowed(spell,source,preview);eq(ok,false);eq(why,reason) end
+eq(a.sync(nil,0),false);denied('x','combo',nil,'invalid arbitration context')
+eq(a.sync('A',100),true)
+denied('attack','combo',function() return true end,'recovery_priority')
+denied('buff','buff',function() error('fault') end,'recovery_preview_failed')
+eq(allowed('heal','cura',function() error('must not run') end),true)
+eq(allowed('heal',nil,function() return true end),true)
+a.reserve('Heal','cura')
+denied(' HEAL ','combo',nil,'same_tick_spell')
+denied('other','combo_up',nil,'recovery_tick')
+denied('buff','buff',nil,'recovery_tick')
+eq(allowed('escape','fuga'),true)
+a.sync('A',100);denied('other','combo',nil,'recovery_tick')
+a.sync('A',101);eq(allowed('other','combo',function() return false end),true)
+a.reserve('attack','combo');eq(allowed('other','combo_up'),true)
+denied('Attack','buff',nil,'same_tick_spell')
+eq(allowed('heal','cura'),true)
+a.sync('B',101);eq(allowed('attack','buff'),true)
+a.reserve('attack','combo');a.sync('B',0);eq(allowed('attack','combo'),true)
+a.setEnabled(false);a.reserve('heal','cura');eq(allowed('heal','combo',function() return true end),true)
+eq(a.isEnabled(),false);a.setEnabled(true);denied('heal','combo',nil,'same_tick_spell')
+print('PASS: '..n..' spell arbitration assertions')

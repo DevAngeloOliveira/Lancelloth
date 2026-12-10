@@ -36,6 +36,14 @@ function M.new(run,clock,onError)
     last[kind]=old
     return false
   end
+  function api.canEvaluate(kind)
+    if not limits[kind] or busy[kind] then return false end
+    local t=clock()
+    if type(t)~="number" or t~=t or math.abs(t)==math.huge then return false end
+    if previous and t<previous then return true end
+    return (not last[kind] or t-last[kind]>=limits[kind])
+      and (not evaluated[kind] or t-evaluated[kind]>=50)
+  end
   function api.legacy(kind) return evaluate(kind,"legacy") end
   function api.pulse() evaluate("spell","event");evaluate("item","event") end
   function api.status()

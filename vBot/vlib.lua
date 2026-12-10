@@ -29,10 +29,14 @@ do
     if mod then
         Lancelloth = Lancelloth or {}
         local registry = mod.new(storage)
+        local arbitrationModule,arbitrationError=lbLoadModule("/vBot/spell_arbitration.lua","spellArbitration","new")
+        local arbitration=arbitrationModule and arbitrationModule.new()
+        if not arbitration then warn("Spell arbitration fallback: "..tostring(arbitrationError)) end
         local API = {}
         local function sync()
             if not player or (g_game.isOnline and not g_game.isOnline()) then
                 registry.sync(nil, now)
+                if arbitration then arbitration.sync(nil,now) end
                 return false
             end
             local character = player:getName()
@@ -42,7 +46,9 @@ do
                 if success and type(value) == "string" and value:match("%S") then world = value end
             end
             if type(character) ~= "string" then return false end
-            return registry.sync(tostring(world or "")..":"..character, now, world, character)
+            local scope=tostring(world or "")..":"..character
+            if arbitration then arbitration.sync(scope,now) end
+            return registry.sync(scope, now, world, character)
         end
         function API.configure(spell, metadata)
             if not sync() then return false, "offline" end
@@ -72,13 +78,22 @@ do
             if not sync() then return false, "offline" end
             return registry.setSharedGap(ms)
         end
+        function API.setPriorityEnabled(value)
+            if not arbitration then return false,"arbitration unavailable" end
+            arbitration.setEnabled(value);return true
+        end
         local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true}
         function API.canAttempt(spell, source)
             if not sync() then return false, "offline" end
             local allowed, reason = registry.canAttempt(spell, now, mana())
             if not allowed then return false, reason end
-            -- Opt-in with a positive shared interval. Never recurse: Recovery
-            -- previews query the registry without a lower-priority source.
+            -- Arbitration is independent of sharedGap. Preview is read-only and
+            -- queries the registry without a deferred source to avoid recursion.
+            if arbitration and arbitration.isEnabled() then
+                local R=Lancelloth.Recovery
+                return arbitration.canAttempt(spell,source,R and R.hasDispatchableSpell)
+            end
+            -- Preserve the original optional coordination if the new policy is disabled.
             if deferredSources[source] and registry.getSharedGap and registry.getSharedGap() > 0 then
                 local recovery = Lancelloth.Recovery
                 if recovery and type(recovery.hasEligibleSpell) == "function" then
@@ -99,6 +114,7 @@ do
                 end
                 payload = spell .. ' "' .. targetName
             end
+            if arbitration then arbitration.reserve(spell,source) end
             local analyzer = Lancelloth.ComboAnalyzer
             if analyzer then pcall(analyzer.attempt, spell, source) end
             local sent, result = pcall(say, payload)
