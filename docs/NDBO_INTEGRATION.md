@@ -20,3 +20,11 @@ Nao portados: travessia automatica de escadas/andares, evasao de boss, speed-dro
 
 ## Validacao
 Testes isolados em tests/ndbo_extensions_test.lua. Smoke test necessario no cliente autorizado: reload, UI Tools, todos os toggles desativados, cada recurso isolado, desconexao/troca de personagem, falhas de NPC/item, conflitos Recovery e Cave/Target. Nao declarar equivalencia integral.
+
+## Segundo incremento (port direto e adaptado)
+- Copiados os marcadores de viagem, classificacao Sense, scan de efeitos, IDs de escadas e logica de party do ZIP autorizado pelo usuario. Sem importar layouts nem substituir funcoes globais.
+- Auto Escadas por tecla/IDs da origem, com use opcional; follow entre pisos apenas quando evento confirma mudanca do alvo em tile conhecido. Desvio de efeito 2132 por passo adjacente seguro; ambos exigem Cave/Target desligados.
+- Party por lider e lista de nomes separados por virgula, compartilhamento opcional; sem convites por mensagem arbitraria.
+- Travel learn por NPC cadastrado, proximo, e mundo conhecido; catalogo separado, selecao manual.
+- Sense manual com resultado textual recente, sem HUD grafico; Filtro Battle usa checkboxes nativos. schedulerMs limita apenas o tick NDBO (150–1000ms).
+- Nenhum OTUI alterado. Novos recursos automaticos opt-in. Testes de helpers escritos, sem execucao integral ou validacao do cliente nesta rodada. Variantes, navegacao por jump/kunai, filtros especiais, UI grafica e auditoria completa Cave/Target continuam pendentes.

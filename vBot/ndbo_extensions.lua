@@ -14,7 +14,11 @@ function M.defaults()
     summon3={enabled=false, name="", spell="", count=1, absentMs=1500, cooldownMs=3000},
     exp={enabled=false, item=0, minutes=60},
     follow={enabled=false, name="", attackTarget=false, distance=1, cooldownMs=500},
-    travel={npc="", destination="", delayMs=1000}
+    travel={npc="", destination="", delayMs=1000, learn=false},
+    stairs={enabled=false, ids="1666,6207,1948,435,7771,5542,8657,6264,1646,1648,1678,5291,1680,6905,6262,1664,13296,1067,13861,11931,1949,6896,6205,13926,1947,12097,615,8367", hotkey="Space", range=5, useItem=false, followFloors=false},
+    dodge={enabled=false, effect=2132, cooldownMs=1000},
+    party={enabled=false, leader="", members="", share=false, cooldownMs=2000},
+    sense={enabled=false, name="", spell="sense", cooldownMs=1500}, schedulerMs=150
   }
 end
 local function clean(s) return s:match("^%s*(.-)%s*$") end
@@ -23,7 +27,7 @@ local function integer(n, min, max)
 end
 local bounds={hp={1,100},mana={1,100},range={1,12},distance={1,5},
   cooldownMs={150,3600000},bigMs={150,3600000},resurrectionMs={150,3600000},
-  absentMs={500,60000},delayMs={500,10000},count={1,10},item={0,65535},minutes={1,1440}}
+  absentMs={500,60000},delayMs={500,10000},count={1,10},item={0,65535},minutes={1,1440},effect={1,65535},schedulerMs={150,1000}}
 local function check(input, shape)
   if type(input)~="table" then return nil,"objeto esperado" end
   local out={}
@@ -41,7 +45,7 @@ local function check(input, shape)
       if not b or not integer(v,b[1],b[2]) then return nil,"numero invalido: "..k end
       out[k]=v
     elseif type(v)=="string" then
-      if #v>160 or v:find("%c") then return nil,"texto invalido: "..k end
+      if #v>((k=="ids" or k=="members") and 1000 or 160) or v:find("%c") then return nil,"texto invalido: "..k end
       out[k]=clean(v)
     else out[k]=v end
   end
@@ -60,6 +64,8 @@ function M.validate(input)
   if c.pet.enabled and (c.pet.name=="" or c.pet.item<100) then return nil,"pet: nome e ID obrigatorios" end
   if c.exp.enabled and c.exp.item<100 then return nil,"exp: ID obrigatorio" end
   if c.follow.enabled and not c.follow.attackTarget and c.follow.name=="" then return nil,"follow: informe o nome ou attackTarget" end
+  if c.party.enabled and c.party.leader=="" then return nil,"party: informe lider" end
+  if c.sense.enabled and c.sense.spell=="" then return nil,"sense: informe magia" end
   return c
 end
 function M.regenSpell(r,step)
@@ -74,16 +80,26 @@ end
 function M.install()
   if type(storage)~="table" then return false end
   local key="lancellothNdboExtensionsV1"
-  local cfg,err=M.validate(storage[key] or {})
+  local raw=storage[key]
+  if raw==nil then raw={} end
+  local cfg,err=M.validate(raw)
+  dofile("/vBot/ndbo_navigation.lua")
+  local nav=Lancelloth.ndboNavigation
+  if not nav then return false end
   if not cfg then warn("Lancelloth NDBO: configuracao invalida; original preservado: "..err);cfg=M.defaults() end
   local scope,clock,readyAt=nil,nil,0
   local due,missing={},{}
   local pending,travel=nil,nil
+  local transition,trackedId,sensePending,senseResult=nil,nil,nil,nil
+  local lastTick=0
+  local stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
   local faulted=false
   local step=1
   local function reset()
     due,missing={},{}
     pending,travel=nil,nil
+    transition,trackedId,sensePending,senseResult=nil,nil,nil,nil
+    lastTick=0
     step=1
   end
   local function sync()
@@ -130,6 +146,74 @@ function M.install()
     if p.z~=n.z or getDistanceBetween(p,n)>2 then return nil end
     return npc
   end
+  local function allowedStair(p)
+    local tile=p and g_map.getTile(p)
+    if not tile then return nil end
+    for _,it in ipairs(tile:getItems()) do if stairsSet[it:getId()] then return it end end
+  end
+  local function stairStep(p)
+    local it=allowedStair(p)
+    local d=nav.distance(player:getPosition(),p)
+    if not it or not d then return false end
+    if d<=1 and cfg.stairs.useItem then return use(it)~=false end
+    if d==0 then return false end
+    return autoWalk(p,12,{precision=0,ignoreNonPathable=true})==true
+  end
+  local function dodgeStep()
+    local r=cfg.dodge
+    if not r.enabled or not movementFree() or not available("dodge") then return false end
+    local p=player:getPosition()
+    if not nav.hasEffect(g_map.getTile(p),r.effect) then return false end
+    wait("dodge",r.cooldownMs)
+    for _,delta in ipairs({{0,-1},{1,0},{0,1},{-1,0},{1,-1},{1,1},{-1,1},{-1,-1}}) do
+      local q={x=p.x+delta[1],y=p.y+delta[2],z=p.z}
+      local tile=g_map.getTile(q)
+      if tile and tile:isWalkable(false) and tile:isPathable() and not nav.hasEffect(tile,r.effect) and not allowedStair(q) then
+        local path=findPath(p,q,1,{precision=0})
+        if path and #path==1 and autoWalk(path) then return true end
+      end
+    end
+    return true
+  end
+  local function stairsTick()
+    local r=cfg.stairs
+    if not r.enabled or not movementFree() then transition=nil;return false end
+    if transition then
+      if not r.followFloors or now>transition.expires or player:getPosition().z~=transition.pos.z then transition=nil
+      elseif available("stairs") then wait("stairs",500);stairStep(transition.pos);return true
+      else return true end
+    end
+    local kb=modules and modules.corelib and modules.corelib.g_keyboard
+    if r.hotkey=="" or not kb or not kb.isKeyPressed(r.hotkey) then return false end
+    if not available("stairs") then return true end
+    wait("stairs",500)
+    local p=player:getPosition()
+    local best,dist
+    for _,tile in ipairs(g_map.getTiles(p.z)) do
+      local q=tile:getPosition();local d=nav.distance(p,q)
+      if d and d>0 and d<=r.range and (not dist or d<dist) and allowedStair(q) then
+        if d<=1 or findPath(p,q,12,{precision=0,ignoreNonPathable=true}) then best,dist=q,d end
+      end
+    end
+    if best then stairStep(best) end
+    return true
+  end
+  local function partyTick()
+    local r=cfg.party
+    if not r.enabled or not available("party") then return end
+    wait("party",r.cooldownMs)
+    local lider = player:getName():lower() == r.leader:lower()
+    for _,spec in pairs(getSpectators()) do
+      if spec:isPlayer() and spec ~= player then
+        if lider then
+          if spec:getShield()==0 and partySet[spec:getName():lower()] then g_game.partyInvite(spec:getId());return end
+        else
+          if spec:getShield()==1 and spec:getName():lower()==r.leader:lower() then g_game.partyJoin(spec:getId());return end
+        end
+      end
+    end
+    if lider and r.share and type(player.isPartySharedExperienceActive)=="function" and not player:isPartySharedExperienceActive() then g_game.partyShareExperience(true) end
+  end
   local function travelTick()
     if not travel then return false end
     if not movementFree() or not nearNpc() then travel=nil;return true end
@@ -158,6 +242,8 @@ function M.install()
   end
   local function tick()
     if not sync() or not cfg.enabled or faulted then return end
+    if now<lastTick+cfg.schedulerMs then return end
+    lastTick=now
     if travelTick() then return end
     local recovery=Lancelloth.Recovery
     local r=cfg.regen
@@ -170,8 +256,15 @@ function M.install()
       return
     end
     if recoveryPending() then return end
+    partyTick()
     if isInPz() then return end
     local t=g_game.getAttackingCreature()
+    local tracked
+    if cfg.follow.enabled then
+      if cfg.follow.attackTarget then tracked=t elseif cfg.follow.name~="" then tracked=getCreatureByName(cfg.follow.name) end
+    end
+    if tracked then trackedId=tracked:getId() elseif not transition then trackedId=nil end
+    if dodgeStep() or stairsTick() then return end
     r=cfg.special
     if r.enabled and t and available("special") then
       local p,q=player:getPosition(),t:getPosition()
@@ -215,11 +308,47 @@ function M.install()
       end
     end
   end
+  onCreaturePositionChange(function(creature,newPos,oldPos)
+    if not cfg.enabled or faulted or not cfg.follow.enabled or not cfg.stairs.enabled or not cfg.stairs.followFloors or not trackedId then return end
+    if not sync() or not trackedId or creature:getId()~=trackedId or not newPos or not oldPos or newPos.z==oldPos.z then return end
+    if oldPos.z==player:getPosition().z and allowedStair(oldPos) then transition={pos={x=oldPos.x,y=oldPos.y,z=oldPos.z},expires=now+5000} end
+  end)
+  local learnedKey="lancellothNdboTravelCatalogV1"
+  local function npcCatalog(create)
+    local root=storage[learnedKey]
+    if root==nil and create then root={};storage[learnedKey]=root end
+    if type(root)~="table" then return nil end
+    local world=g_game.getWorldName and g_game.getWorldName()
+    if type(world)~="string" or world=="" then return nil end
+    local k=#world..":"..world..":"..cfg.travel.npc:lower()
+    if root[k]==nil and create then root[k]={} end
+    if type(root[k])=="table" then return root[k] end
+  end
   onTalk(function(name,level,mode,text)
+    if cfg.enabled and not faulted and cfg.travel.learn and type(name)=="string" and name:lower()==cfg.travel.npc:lower() and sync() and nearNpc() then
+      local cities=nav.destinations(text)
+      if #cities>0 then
+        local catalog=npcCatalog(true)
+        if catalog then
+          local seen={}
+          for _,city in ipairs(catalog) do if type(city)=="string" then seen[city:lower()]=true end end
+          for _,city in ipairs(cities) do if #catalog<80 and not seen[city:lower()] then catalog[#catalog+1]=city;seen[city:lower()]=true end end
+        end
+      end
+    end
     if not cfg.enabled or faulted or not pending or not sync() or not pending or name~=player:getName() or type(text)~="string" then return end
     if now<=pending.expires and clean(text):lower()==pending.spell then
       wait("regen",pending.ms);step=M.advanceRegen(cfg.regen,step);pending=nil
     end
+  end)
+  onTextMessage(function(mode,text)
+    if not cfg.enabled or faulted or not sensePending or not sync() or not sensePending or mode~=20 or now>sensePending.expires or type(text)~="string" then return end
+    if text:lower():sub(1,#sensePending.name+1)~=sensePending.name:lower().." " then return end
+    local direction=text:lower():match("to the ([a-z%-]+)")
+    local distance=nav.senseDistance(text,"")
+    local sqm=tonumber(text:match("(%d+)%s*[sS][qQ][mM]")) or tonumber(text:match("(%d+)%s+[fF]ields?"))
+    if distance=="FORA DA TELA" and not sqm then return end
+    senseResult={name=sensePending.name,direction=direction,distance=distance,sqm=sqm,expires=now+5000};sensePending=nil
   end)
   macro(150,function()
     local ok,failure=pcall(tick)
@@ -233,6 +362,7 @@ function M.install()
       local nextCfg,why=M.validate(value)
       if not nextCfg then warn("Lancelloth NDBO: "..why);return end
       cfg=nextCfg;storage[key]=nextCfg;reset();faulted=false;readyAt=now+5000
+      stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
     end)
   end)
   UI.Button("NDBO | Viajar",function()
@@ -240,6 +370,45 @@ function M.install()
       warn("Lancelloth NDBO: configure NPC/destino, aproxime-se e desligue Cave/Target");return
     end
     travel={destination=cfg.travel.destination,step=1,at=now}
+  end)
+  UI.Button("NDBO | Destinos",function()
+    if not sync() then return end
+    local names={}
+    for _,city in ipairs(npcCatalog(false) or {}) do if type(city)=="string" then names[#names+1]=city end end
+    UI.MultilineEditorWindow(cfg.travel.destination,{title="Lancelloth | Destino",description="Aprendidos: "..table.concat(names,", ")},function(text)
+      local proposal=M.validate({travel={destination=text}})
+      if not proposal or proposal.travel.destination=="" then return end
+      local copy=M.validate(cfg);copy.travel.destination=proposal.travel.destination
+      cfg=copy;storage[key]=copy;travel=nil
+    end)
+  end)
+  UI.Button("NDBO | Sense",function()
+    local r=cfg.sense
+    if not sync() or not cfg.enabled or faulted or not r.enabled or not available("sense") or recoveryPending() then return end
+    local target=g_game.getAttackingCreature()
+    local name=r.name~="" and r.name or (target and target:isPlayer() and target:getName())
+    if not name or name:find('[%c"]') then return end
+    wait("sense",r.cooldownMs)
+    local spells=Lancelloth.Spells
+    if spells and spells.tryCast(r.spell,"ndbo_sense",name) then sensePending={name=name,expires=now+2000} end
+  end)
+  UI.Button("NDBO | Resultado Sense",function()
+    if not sync() or not senseResult or now>senseResult.expires then warn("Sense: sem resposta recente");return end
+    local r=senseResult;warn(r.name.." | "..(r.distance or "?").." | "..(r.direction or "?").." | SQM: "..tostring(r.sqm or "?"))
+  end)
+  UI.Button("NDBO | Filtro Battle",function()
+    local battle=modules and modules.game_battle
+    local buttons=battle and battle.filterPanel and battle.filterPanel.buttons
+    if not buttons then warn("Battle: filtros nativos indisponiveis");return end
+    local keys={"hidePlayers","hideNPCs","hideMonsters","hideSkulls","hideParty"}
+    local flags={}
+    for _,k in ipairs(keys) do if not buttons[k] then return end;flags[k]=buttons[k]:isChecked() end
+    UI.MultilineEditorWindow(json.encode(flags,2),{title="Lancelloth | Battle",description="Filtros nativos. true = ocultar."},function(text)
+      local ok,v=pcall(json.decode,text)
+      if not ok or type(v)~="table" then return end
+      for _,k in ipairs(keys) do if type(v[k])~="boolean" then return end end
+      for _,k in ipairs(keys) do buttons[k]:setChecked(v[k]) end
+    end)
   end)
   return true
 end
