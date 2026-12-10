@@ -1,62 +1,62 @@
 {
   "spellTable": [
     {
-      "spell": "Haipa Regeneration",
-      "value": 99,
       "sign": "<",
+      "value": 99,
+      "enabled": true,
       "index": 1,
+      "origin": "HP%",
+      "spell": "Haipa Regeneration"
+    },
+    {
+      "spell": "Mystic Defense",
+      "value": 70,
+      "sign": "<",
+      "index": 2,
       "origin": "HP%",
       "enabled": true
     },
     {
-      "enabled": true,
-      "value": 70,
-      "spell": "Mystic Defense",
-      "index": 2,
-      "origin": "HP%",
-      "sign": "<"
-    },
-    {
-      "enabled": true,
-      "value": 30,
       "spell": "Mystic Kai",
+      "value": 30,
+      "sign": "<",
       "index": 3,
       "origin": "MP%",
-      "sign": "<"
+      "enabled": true
     }
   ],
   "itemTable": [
     {
-      "enabled": true,
-      "origin": "HP%",
       "item": 11862,
+      "origin": "HP%",
+      "sign": "<",
       "index": 1,
       "value": 50,
-      "sign": "<"
+      "enabled": true
     },
     {
-      "enabled": true,
-      "origin": "MP%",
       "item": 11862,
+      "origin": "MP%",
+      "sign": "<",
       "index": 2,
       "value": 30,
-      "sign": "<"
+      "enabled": true
     },
     {
-      "enabled": true,
-      "value": 100,
       "item": 14001,
+      "value": 100,
+      "sign": "<",
       "index": 3,
       "origin": "HP",
-      "sign": "<"
+      "enabled": true
     },
     {
-      "enabled": true,
-      "value": 100,
       "item": 14000,
+      "value": 100,
+      "sign": "<",
       "index": 4,
       "origin": "HP",
-      "sign": "<"
+      "enabled": true
     }
   ],
   "potenabled": true,
