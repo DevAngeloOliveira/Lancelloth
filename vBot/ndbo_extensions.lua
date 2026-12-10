@@ -330,6 +330,7 @@ function M.install()
     if r.enabled and available("speed") and (isParalyzed() or not hasHaste()) then
       wait("speed",r.cooldownMs);cast(r.spell,"ndbo_speed");return
     end
+    if not Lancelloth.PetManager then
     for _,k in ipairs({"summon1","summon2","summon3"}) do
       r=cfg[k]
       if r.enabled and available(k) and absent(k,r,r.count) then
@@ -340,6 +341,7 @@ function M.install()
     if r.enabled and available("pet") and absent("pet",r,1) then
       wait("pet",r.cooldownMs);item(r.item,false);return
     end
+    end -- owned by Pet Manager when installed
     r=cfg.exp
     if r.enabled and available("exp") then
       wait("exp",5000)
@@ -420,7 +422,7 @@ function M.install()
     local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig,{exclude=function(i)
       local R=Lancelloth.Recovery
       local special=Lancelloth.ComboSpecial
-      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns()) or (i==16 and Lancelloth.TravelSystemV2==true)
+      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns()) or (i==16 and Lancelloth.TravelSystemV2==true) or (i>=6 and i<=9 and Lancelloth.PetManager~=nil)
     end})
     if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end

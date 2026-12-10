@@ -111,3 +111,18 @@ LbNdboSenseHud < Label
   color: #00ff00
   background-color: #00000088
   phantom: true
+
+LbNdboItemRow < Panel
+  height: 36
+  Label
+    id: caption
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    font: verdana-11px-rounded
+  BotItem
+    id: value
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 4
+    size: 32 32

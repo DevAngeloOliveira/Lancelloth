@@ -498,9 +498,8 @@ end
 addCheckBox("summon", "Auto Summon", false, leftPanel, "Quando seu summon morrer, vai usar a magia novamente.")
 if true then
 
-local summonName = (storage.summonnome)
-
 function isSummonOnScreen()
+    local summonName = storage.summonnome
     for _, spec in ipairs(getSpectators()) do
         if not spec:isPlayer() and spec:getName() == summonName then
      return true
@@ -509,6 +508,7 @@ function isSummonOnScreen()
 end
 
 Summon = macro(10000, function()
+if Lancelloth and Lancelloth.PetManager then return end
 if settings.summon then
       if not isSummonOnScreen() then
           say(storage.summonmagia)
@@ -536,6 +536,13 @@ cor:setFont("verdana-11px-rounded")
 UI.TextEdit(storage.summonnome or "Nome do Summon", function(widget, text)   
   storage.summonnome = text
 end,leftPanel)
+
+-- Consolidated Pet/Summon controller; native legacy fields stay intact.
+local petOk,petError=pcall(function()
+  dofile("/vBot/pet_manager_client.lua")
+  assert(Lancelloth.petManagerClient.install(settings,leftPanel),"Pet Manager unavailable")
+end)
+if not petOk then warn("Pet Manager fallback: "..tostring(petError)) end
 
 
 
