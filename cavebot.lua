@@ -47,6 +47,13 @@ end)
 if not travelOk then warn("Lancelloth Travel: "..tostring(travelError)) end
 setDefaultTab("Main")
 
+-- Shared same-cycle spectator query; optional, no new polling task.
+local cacheOk,cacheError=pcall(function()
+  dofile("/vBot/creature_cache.lua")
+  assert(Lancelloth.creatureCache.install(Lancelloth),"CreatureCache unavailable")
+end)
+if not cacheOk then warn("Lancelloth CreatureCache: "..tostring(cacheError)) end
+
 -- Optional NDBO adapters: failures never prevent the original loader from finishing.
 local ndboOk, ndboError = pcall(function()
   dofile("/vBot/ndbo_extensions.lua")

@@ -1167,7 +1167,8 @@ local function runCombo(allowArea)
     allowCombo = true,
   }
   if allowArea then
-    local spectators = getSpectators()
+    local cache=Lancelloth and Lancelloth.Creatures
+    local spectators = (cache and cache.get()) or getSpectators()
     local playerPos = player:getPosition()
     state.specAmount = comboEngine.countNearbyMonsters(spectators, playerPos, distance, getDistanceBetween)
     state.visiblePlayers = comboEngine.countVisiblePlayers(spectators, player, playerPos)

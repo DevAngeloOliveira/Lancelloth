@@ -233,12 +233,16 @@ function M.install()
     if best then stairStep(best) end
     return true
   end
+  local function sharedSpectators()
+    local cache=Lancelloth.Creatures
+    return (cache and cache.get()) or getSpectators()
+  end
   local function partyTick()
     local r=cfg.party
     if not r.enabled or not available("party") then return end
     wait("party",r.cooldownMs)
     local lider = player:getName():lower() == r.leader:lower()
-    for _,spec in pairs(getSpectators()) do
+    for _,spec in pairs(sharedSpectators()) do
       if spec:isPlayer() and spec ~= player then
         if lider then
           if spec:getShield()==0 and partySet[spec:getName():lower()] then g_game.partyInvite(spec:getId());return end
@@ -266,7 +270,7 @@ function M.install()
     local count=0
     local wanted=name:lower()
     local pos=player:getPosition()
-    for _,c in ipairs(getSpectators()) do
+    for _,c in ipairs(sharedSpectators()) do
       if c~=player and c:getName():lower()==wanted and c:getPosition().z==pos.z then count=count+1 end
     end
     return count
