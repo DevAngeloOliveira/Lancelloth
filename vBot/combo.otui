@@ -16,7 +16,7 @@ FollowComboBox < ComboBox
 
 ComboTrigger < Panel
   id: trigger
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 6
   padding: 3
   size: 450 72
@@ -135,7 +135,7 @@ ComboTrigger < Panel
 
 ComboActions < Panel
   id: actions
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 6
   padding: 3
   size: 220 100
@@ -248,7 +248,7 @@ ComboActions < Panel
 
 BotServer < Panel 
   id: server
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 6
   padding: 3
   size: 220 100 
@@ -274,6 +274,16 @@ BotServer < Panel
     font: cipsoftFont
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: partyButton
     anchors.left: labelX.left
     anchors.top: botServerLeader.bottom
@@ -315,6 +325,11 @@ BotServer < Panel
     text: Triggers  
 
 ComboWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('Combo Options')
   size: 500 280
   @onEscape: self:hide()
@@ -371,6 +386,16 @@ ComboWindow < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont
@@ -381,6 +406,16 @@ ComboWindow < MainWindow
     margin-right: 5
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: toolsButton
     !text: tr('Help')
     font: cipsoftFont

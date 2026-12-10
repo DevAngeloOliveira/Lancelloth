@@ -52,6 +52,10 @@ SupplyItem < Panel
       text: 100
 
 SupplyItemList < Panel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 3
+  image-color: #ffffff
   height: 102
 
   ScrollablePanel

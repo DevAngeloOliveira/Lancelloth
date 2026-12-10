@@ -31,6 +31,16 @@ BotServerData < Panel
     text-align: center
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: Random
     anchors.left: prev.right
     anchors.top: prev.top
@@ -76,7 +86,7 @@ BotServerData < Panel
 
 FeaturePanel < Panel
   size: 340 150
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 3
 
@@ -145,6 +155,16 @@ FeaturePanel < Panel
     margin-right: 80
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: Broadcast
     anchors.top: prev.top
     anchors.left: prev.right
@@ -155,6 +175,11 @@ FeaturePanel < Panel
     text: Broadcast
 
 BotServerWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('BotServer')
   size: 370 310
   @onEscape: self:hide()
@@ -178,6 +203,16 @@ BotServerWindow < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont

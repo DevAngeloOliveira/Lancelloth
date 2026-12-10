@@ -1,7 +1,11 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 -- Native editor, one draft rule at a time. No casts from UI.
 local M={}
 function M.create(controller,profile,commit,catch)
-  local window=setupUI([[
+  local window=setupUI(lbSilverLayout([[
 MainWindow
   size: 610 365
   text: Especiais -{LANCELLOTH}-
@@ -127,7 +131,7 @@ MainWindow
     anchors.bottom: parent.bottom
     anchors.right: parent.right
     size: 65 22
-]],g_ui.getRootWidget())
+]]),g_ui.getRootWidget())
   assert(window,"special list window unavailable")
   window:hide()
   local fields={}
@@ -160,11 +164,11 @@ MainWindow
     window.rules:destroyChildren()
     for i,r in ipairs(rules) do
       local rowIndex=i
-      local row=setupUI([[
+      local row=setupUI(lbSilverLayout([[
 Button
   height: 22
   font: verdana-11px-rounded
-]],window.rules)
+]]),window.rules)
       row:setText((r.enabled and "[ON] " or "[OFF] ")..r.spell)
       if selected==i then row:setColor("yellow") end
       row.onClick=function() if ready(true) then render(rowIndex) end end

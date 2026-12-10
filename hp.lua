@@ -1,3 +1,7 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 setDefaultTab("HP")
 
 -- Fit all native bot tabs in the narrow sidebar without renaming them.
@@ -25,7 +29,7 @@ end)
 
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 hpPanel < Panel
   margin: 5
@@ -74,10 +78,10 @@ PainelWindow < MainWindow
     margin-bottom: -5     
 
 
-]])
+]]))
 
 local PainelPanelName = "listt"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 30
@@ -92,7 +96,7 @@ Panel
     height: 30
     text: - PAINEL -
 
-  ]], parent)
+  ]]), parent)
   ui:setId(PainelPanelName) -- Lancelloth F1 (N01): era PaineltroPanelName (global nulo)
 
   if not storage[PainelPanelName] then
@@ -160,7 +164,7 @@ UI.Separator(hpPanel)
 
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 LbCurasSourceBoxPopupMenu < ComboBoxPopupMenu
 LbCurasSourceBoxPopupMenuButton < ComboBoxPopupMenuButton
 LbCurasSourceBox < ComboBox
@@ -498,7 +502,7 @@ LbRegenWindow < MainWindow
     margin-top: 13
     margin-right: 5
     margin-bottom: -5
-]])
+]]))
 
 
 
@@ -777,7 +781,7 @@ function curars(parent)
   end
 storage.lootStatus = ""
 local healPanelName = "healbot"
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
   height: 45
   margin-top: 2
@@ -810,7 +814,7 @@ Panel
     width: 170
     !text: tr('Potion')
 
-]], parent)
+]]), parent)
 ui:setId(healPanelName)
 
 -- Lancelloth F1': valor fora do formato nao e trocado por lista vazia
@@ -1208,7 +1212,7 @@ TabBar:addTab("Outros", hpPanel5)
 color:setColor("orange")
         UI.Separator(hpPanel5)
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 LbCurasSourceBoxPopupMenu < ComboBoxPopupMenu
 LbCurasSourceBoxPopupMenuButton < ComboBoxPopupMenuButton
@@ -1560,7 +1564,7 @@ HealWindow2 < MainWindow
     margin-right: 5
     margin-bottom: -5
 
-]])
+]]))
 
 
 
@@ -1573,7 +1577,7 @@ function curars2(parent)
   end
 storage.lootStatus = ""
 local healPanelName2 = "healbot2" 
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
   height: 19
   margin-top: 2
@@ -1597,7 +1601,7 @@ Panel
     color: #00FFFF
     font: verdana-11px-rounded
 
-]], parent)
+]]), parent)
 ui:setId(healPanelName2)
 
 -- Lancelloth F1': valor fora do formato nao e trocado por lista vazia
@@ -2293,7 +2297,7 @@ color:setColor("green")
 color:setFont("verdana-11px-rounded")
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 LbSioListWindow < MainWindow
   !text: tr('Curas Op��es')
@@ -2404,7 +2408,7 @@ LbSioListWindow < MainWindow
     margin-top: 15
     margin-right: 5    
 
-]])
+]]))
 
 
 function siofriendz(parent)
@@ -2412,7 +2416,7 @@ function siofriendz(parent)
     parent = panel
   end
   local panelName = "advancedFriendHealer"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
   height: 19
 
@@ -2435,7 +2439,7 @@ Panel
     color: #00FFFF
     font: verdana-11px-rounded
       
-  ]], parent)
+  ]]), parent)
   ui:setId(panelName)
 
   if not storage[panelName] then
@@ -2602,7 +2606,7 @@ siofriendz(hpPanel)
 
         UI.Separator(hpPanel)
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 PlayerName < Label
   background-color: alpha
@@ -2699,7 +2703,7 @@ PlayerListsWindow < MainWindow
     margin-top: 15
     margin-right: 5    
 
-]])
+]]))
 
 
 function siofriendz2(parent)
@@ -2707,7 +2711,7 @@ function siofriendz2(parent)
     parent = panel
   end
   local listPanelName = "playerList"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
   height: 18
 
@@ -2720,7 +2724,7 @@ Panel
     text: Lista de Amigos
     Font: verdana-11px-rounded
     color: #00FFFF
-  ]], parent)
+  ]]), parent)
   ui:setId(listPanelName)
 
   if not storage[listPanelName] then
@@ -2827,7 +2831,7 @@ function staminaItems(parent)
     parent = panel
   end
   local panelName = "staminaItemsUser"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
   height: 65
   margin-top: 2
@@ -2865,7 +2869,7 @@ Panel
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: prev.bottom
-  ]], parent)
+  ]]), parent)
   ui:setId(panelName)
 
   if not storage[panelName] then
@@ -3005,7 +3009,7 @@ function jewelleryEquip(parent)
     parent = panel
   end
   panelName = "jewelleryEquipper"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
   height: 130
   margin-top: 2
@@ -3138,7 +3142,7 @@ Panel
     margin-left: 1
     text: Ignorar na PZ
 
-  ]], parent)
+  ]]), parent)
   ui:setId(panelName)
   if not storage[panelName] or not storage[panelName].ringId or not storage[panelName].ammyId then
     storage[panelName] = {
@@ -3356,7 +3360,7 @@ end,hpPanel5)
 
 -- Native item selectors; retain the existing storage keys and numeric ID contract.
 do
-  local weapons = setupUI([[
+  local weapons = setupUI(lbSilverLayout([[
 Panel
   height: 52
   margin-top: 2
@@ -3396,7 +3400,7 @@ Panel
     anchors.horizontalCenter: meleeLabel.horizontalCenter
     margin-top: 2
     tooltip: Arma para alvo adjacente
-]], hpPanel5)
+]]), hpPanel5)
 
   local function bindWeaponSlot(slot, key)
     local id = tonumber(storage[key])
@@ -3421,7 +3425,7 @@ function kill(parent)
     parent = panel
   end
 local panelName = "killSteal"
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
   height: 50
   margin-top: 2
@@ -3473,7 +3477,7 @@ Panel
     maximum: 100
     step: 1
     
-]], parent)
+]]), parent)
 ui:setId(panelName)
 
 if not storage[panelName] then

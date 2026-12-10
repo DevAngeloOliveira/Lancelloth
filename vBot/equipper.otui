@@ -18,9 +18,19 @@ BossLabel < UIWidget
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     !text: tr('X')
     anchors.right: parent.right
@@ -41,6 +51,10 @@ ConditionBox < ComboBox
     self:addOption("or")
 
 CondidionLabel < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   padding: 1
   height: 15
 
@@ -73,9 +87,19 @@ Rule < UIWidget
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     text: X
     anchors.right: parent.right
@@ -87,6 +111,16 @@ Rule < UIWidget
     anchors.verticalCenter: parent.verticalCenter
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: visible
     text: V
     anchors.right: prev.left
@@ -145,6 +179,10 @@ ConditionPanel < Panel
 
 
 ListPanel < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 270 300
   padding-left: 10
   padding-right: 10
@@ -168,7 +206,7 @@ ListPanel < FlatPanel
     !text: tr('More important methods come first.')
     text-align: left
     font: verdana-11px-rounded
-    color: #aeaeae  
+    color: #c6cbd8  
 
   TextList
     id: list
@@ -187,6 +225,16 @@ ListPanel < FlatPanel
     pixels-scroll: true
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: up
     anchors.right: parent.right
     anchors.top: list.bottom
@@ -198,6 +246,16 @@ ListPanel < FlatPanel
     tooltip: Increase priority of selected rule.
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: down
     anchors.right: prev.left
     anchors.verticalCenter: prev.verticalCenter
@@ -209,6 +267,10 @@ ListPanel < FlatPanel
     tooltip: Decrease priority of selected rule.
 
 InputPanel < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 270 300
   padding-left: 10
   padding-right: 10
@@ -231,7 +293,7 @@ InputPanel < FlatPanel
     text: Equip selected items when:
     text-align: center
     font: verdana-11px-rounded
-    color: #aeaeae
+    color: #c6cbd8
 
   HorizontalSeparator
     anchors.left: parent.left
@@ -278,6 +340,10 @@ InputPanel < FlatPanel
     text: Add Rule
 
 EQPanel < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 160 230
   padding-left: 10
   padding-right: 10
@@ -401,6 +467,10 @@ EQPanel < FlatPanel
     tooltip: Reset all fields to the blank state
 
 Profile < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 160 35
 
   Label
@@ -419,6 +489,10 @@ Profile < FlatPanel
     margin: 5
 
 BossList < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   padding-left: 10
   padding-right: 10
   padding-bottom: 10
@@ -455,6 +529,16 @@ BossList < FlatPanel
     anchors.right: next.left
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: add
     anchors.right: list.right
     anchors.top: list.bottom
@@ -466,6 +550,11 @@ BossList < FlatPanel
     tooltip: Creature with given name will be considered as boss.
 
 EquipWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   size: 750 350
   text: Equipment Manager
   @onEscape: self:hide()
@@ -521,6 +610,16 @@ EquipWindow < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont
@@ -529,6 +628,16 @@ EquipWindow < MainWindow
     size: 45 21  
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: bossList
     !text: tr('Boss list')
     font: cipsoftFont

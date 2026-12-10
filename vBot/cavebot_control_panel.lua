@@ -1,6 +1,10 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 setDefaultTab("Cave")
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 CaveBotControlPanel < Panel
   margin-top: 5
   layout:
@@ -29,7 +33,7 @@ CaveBotControlPanel < Panel
 
   HorizontalSeparator
     margin-top: 3
-]])
+]]))
 
 local panel = UI.createWidget("CaveBotControlPanel")
 

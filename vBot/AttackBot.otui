@@ -35,9 +35,19 @@ AttackEntry < UIWidget
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     !text: tr('x')
     anchors.right: parent.right
@@ -57,6 +67,16 @@ AttackBotBotPanel < Panel
     !text: tr('AttackBot')
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: settings
     anchors.top: prev.top
     anchors.left: prev.right
@@ -66,6 +86,16 @@ AttackBotBotPanel < Panel
     text: Setup
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: 1
     anchors.top: prev.bottom
     anchors.left: parent.left
@@ -75,6 +105,16 @@ AttackBotBotPanel < Panel
     size: 17 17
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: 2
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
@@ -83,6 +123,16 @@ AttackBotBotPanel < Panel
     size: 17 17
     
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: 3
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
@@ -91,6 +141,16 @@ AttackBotBotPanel < Panel
     size: 17 17
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: 4
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
@@ -99,6 +159,16 @@ AttackBotBotPanel < Panel
     size: 17 17 
     
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: 5
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
@@ -119,7 +189,7 @@ AttackBotBotPanel < Panel
 
 CategoryLabel < Panel
   size: 315 15
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 1
 
@@ -133,7 +203,7 @@ CategoryLabel < Panel
 
 SourceLabel < Panel
   size: 105 15
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 1
 
@@ -147,7 +217,7 @@ SourceLabel < Panel
 
 RangeLabel < Panel
   size: 323 15
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 1
 
@@ -161,7 +231,7 @@ RangeLabel < Panel
 
 AttackBotPanel < Panel
   size: 500 200
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 5
 
@@ -356,6 +426,16 @@ AttackBotPanel < Panel
     focusable: true
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: up
     anchors.right: parent.right
     anchors.top: entryList.bottom
@@ -367,6 +447,16 @@ AttackBotPanel < Panel
     margin-right: 8
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: down
     anchors.right: prev.left
     anchors.verticalCenter: prev.verticalCenter
@@ -377,6 +467,16 @@ AttackBotPanel < Panel
     font: cipsoftFont
   
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: addEntry
     anchors.right: parent.right
     anchors.bottom: parent.bottom
@@ -407,7 +507,7 @@ AttackBotPanel < Panel
 
 SettingsPanel < Panel
   size: 500 200
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 5
   padding: 10
 
@@ -438,6 +538,16 @@ SettingsPanel < Panel
     margin-right: 20
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: resetSettings
     anchors.right: parent.right
     anchors.bottom: parent.bottom
@@ -545,6 +655,11 @@ SettingsPanel < Panel
     margin-left: 5
 
 AttackBotWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   size: 535 300
   padding: 15
   text: AttackBot v2
@@ -560,7 +675,7 @@ AttackBotWindow < MainWindow
     !text: tr('More important methods come first (Example: Exori gran above Exori)')
     text-align: left
     font: verdana-11px-rounded
-    color: #aeaeae  
+    color: #c6cbd8  
 
   SettingsPanel
     id: settingsPanel
@@ -603,6 +718,16 @@ AttackBotWindow < MainWindow
     margin-bottom: 10
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
@@ -611,6 +736,16 @@ AttackBotWindow < MainWindow
     font: cipsoftFont
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: settings
     anchors.left: parent.left
     anchors.verticalCenter: prev.verticalCenter

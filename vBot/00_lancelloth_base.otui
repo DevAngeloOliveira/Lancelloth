@@ -14,7 +14,7 @@ LbListRow < Label
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
 LbRowCheckBox < CheckBox
   anchors.left: parent.left
@@ -25,6 +25,16 @@ LbRowCheckBox < CheckBox
   margin-left: 3
 
 LbRowRemoveButton < Button
+  image-source: silver_keep/button.png
+  image-clip: 0 0 250 38
+  image-border: 3
+  image-color: #ffffff
+  $hover !disabled:
+    image-source: silver_keep/button_hover.png
+    image-clip: 0 0 250 38
+  $pressed:
+    image-source: silver_keep/button_pressed.png
+    image-clip: 0 0 250 38
   anchors.right: parent.right
   margin-right: 15
   text-offset: 1 0
@@ -39,13 +49,13 @@ LbSectionTitle < Label
 
 LbHint < Label
   font: verdana-11px-rounded
-  color: #b4b4b4
+  color: #c6cbd8
   text-wrap: true
   text-auto-resize: true
 
 LbEmptyHint < Label
   font: verdana-11px-rounded
-  color: #b4b4b4
+  color: #c6cbd8
   text-align: center
   text-wrap: true
   phantom: true
@@ -69,9 +79,19 @@ LbStatusError < LbFooterStatus
   background-color: #5a1e1e80
 
 LbStatusUnavailable < LbFooterStatus
-  color: #b4b4b4
+  color: #c6cbd8
 
 LbFooterAction < Button
+  image-source: silver_keep/button.png
+  image-clip: 0 0 250 38
+  image-border: 3
+  image-color: #ffffff
+  $hover !disabled:
+    image-source: silver_keep/button_hover.png
+    image-clip: 0 0 250 38
+  $pressed:
+    image-source: silver_keep/button_pressed.png
+    image-clip: 0 0 250 38
   height: 18
   font: verdana-11px-rounded
 

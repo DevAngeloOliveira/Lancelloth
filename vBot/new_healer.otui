@@ -59,9 +59,19 @@ HealerPlayerEntry < Label
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
   
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     anchors.right: parent.right
     margin-right: 2
@@ -83,7 +93,7 @@ PriorityEntry < ToolTipLabel
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   CheckBox
     id: enabled
@@ -94,6 +104,16 @@ PriorityEntry < ToolTipLabel
     margin-left: 3 
   
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: increment
     anchors.right: parent.right
     margin-right: 2
@@ -103,6 +123,16 @@ PriorityEntry < ToolTipLabel
     tooltip: Increase Priority
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: decrement
     anchors.right: prev.left
     margin-right: 2
@@ -137,6 +167,10 @@ TargetSettings < Panel
     anchors.verticalCenter: prev.verticalCenter
 
 Groups < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 150 90
   padding: 3
   padding-top: 5
@@ -182,6 +216,10 @@ Groups < FlatPanel
       text: BotServer Members
   
 Vocations < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   size: 100 90
   padding: 3
   padding-top: 5
@@ -252,6 +290,10 @@ Priority < Panel
     padding-top: 1
 
 AddPlayer < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   padding: 5
 
   Label
@@ -299,6 +341,16 @@ AddPlayer < FlatPanel
     text: friend name
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: add
     anchors.left: health.left
     anchors.right: parent.right
@@ -375,6 +427,11 @@ Conditions < Panel
       num-columns: 2
 
 FriendHealer < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('Friend Healer')
   size: 512 390
   padding-top: 30
@@ -410,6 +467,16 @@ FriendHealer < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont

@@ -1,3 +1,7 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 Lancelloth = Lancelloth or {}
 if Lancelloth.TravelSystemV2 then return end
 setDefaultTab("Tools")
@@ -306,7 +310,7 @@ end
 -- BOTÃO PRINCIPAL
 ---------------------------------------------------------------------
 
-local travelPanel = setupUI([[
+local travelPanel = setupUI(lbSilverLayout([[
 Panel
   height: 20
   margin-top: 2
@@ -330,7 +334,7 @@ Panel
     height: 17
     text: CONFIG
     font: cipsoftFont
-]])
+]]))
 
 ---------------------------------------------------------------------
 -- ENTRADA DA LISTA DE NPC
@@ -422,7 +426,7 @@ Button
 -- JANELA CONFIG
 ---------------------------------------------------------------------
 
-local travelConfigWindow = setupUI([[
+local travelConfigWindow = setupUI(lbSilverLayout([[
 MainWindow
   id: travelConfigWindow
   text: Travel System -{LANCELLOTH}-
@@ -583,7 +587,7 @@ MainWindow
     height: 23
     text: FECHAR
     font: cipsoftFont
-]], g_ui.getRootWidget())
+]]), g_ui.getRootWidget())
 
 travelConfigWindow:hide()
 
@@ -591,7 +595,7 @@ travelConfigWindow:hide()
 -- JANELA DE DESTINOS
 ---------------------------------------------------------------------
 
-local travelDestinationWindow = setupUI([[
+local travelDestinationWindow = setupUI(lbSilverLayout([[
 MainWindow
   id: travelDestinationWindow
   text: Travel System
@@ -656,7 +660,7 @@ MainWindow
     height: 23
     text: FECHAR
     font: cipsoftFont
-]], g_ui.getRootWidget())
+]]), g_ui.getRootWidget())
 
 travelDestinationWindow:hide()
 

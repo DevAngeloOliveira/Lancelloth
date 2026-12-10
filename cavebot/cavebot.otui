@@ -7,7 +7,7 @@ CaveBotAction < Label
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
 
 CaveBotPanel < Panel

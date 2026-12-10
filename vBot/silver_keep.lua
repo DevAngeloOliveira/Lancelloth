@@ -355,28 +355,28 @@ MainWindow
       color: #c6cbd8
     Label
       id: themeTitle
-      text: TEMA NOS PAINEIS EXISTENTES
+      text: FUNDOS DE HP / COMBO / TIME SPELL
       anchors.top: caveState.bottom
       anchors.left: hp.left
       margin-top: 22
       color: #c4ae81
     Button
       id: apply
-      text: Aplicar fundos
+      text: Reaplicar fundos
       anchors.top: themeTitle.bottom
       anchors.left: themeTitle.left
       margin-top: 8
       size: 130 25
     Button
       id: restore
-      text: Restaurar fundos
+      text: Fundos legados
       anchors.top: apply.top
       anchors.left: apply.right
       margin-left: 7
       size: 130 25
     Label
       id: status
-      text: Nenhuma alteracao de motor ou perfil.
+      text: Reaplique antes de restaurar os fundos legados.
       color: #abb0c2
       anchors.top: apply.bottom
       anchors.left: themeTitle.left
@@ -388,7 +388,7 @@ MainWindow
 
   Label
     id: footer
-    text: Silver Keep | previa OTUI | controles originais preservados
+    text: Silver Keep | controles originais preservados
     anchors.left: parent.left
     anchors.bottom: parent.bottom
     height: 20
