@@ -1135,6 +1135,7 @@ local nextComboCast = 0
 local comboUpMacro
 local distance = 2 -- distancia
 local distancia = 3
+local minAreaPlayers = 3 -- outros jogadores visiveis, sem limite adicional de SQM
 
 -- Both modes share the attempt interval and cursor. Combo UP already includes
 -- single-target spells, so it owns the rotation while both toggles are on.
@@ -1153,11 +1154,16 @@ local function runCombo(allowArea)
     isAttacking = true,
     specAmount = 0,
     minAreaMonsters = distancia,
+    minAreaPlayers = minAreaPlayers,
+    visiblePlayers = 0,
     allowArea = allowArea,
     allowCombo = true,
   }
   if allowArea then
-    state.specAmount = comboEngine.countNearbyMonsters(getSpectators(), player:getPosition(), distance, getDistanceBetween)
+    local spectators = getSpectators()
+    local playerPos = player:getPosition()
+    state.specAmount = comboEngine.countNearbyMonsters(spectators, playerPos, distance, getDistanceBetween)
+    state.visiblePlayers = comboEngine.countVisiblePlayers(spectators, player, playerPos)
   end
 
   for offset = 1, #spells do
