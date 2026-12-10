@@ -39,6 +39,14 @@ UI.Separator()
 UI.Label("by: @Lancelloth")
 UI.Separator()
 
+-- Travel V2 supplied by the user, installed in Tools before the legacy adapter.
+local travelOk,travelError=pcall(function()
+  dofile("/vBot/travel_system.lua")
+  assert(Lancelloth and Lancelloth.TravelSystemV2,"Travel V2 installation incomplete")
+end)
+if not travelOk then warn("Lancelloth Travel: "..tostring(travelError)) end
+setDefaultTab("Main")
+
 -- Optional NDBO adapters: failures never prevent the original loader from finishing.
 local ndboOk, ndboError = pcall(function()
   dofile("/vBot/ndbo_extensions.lua")

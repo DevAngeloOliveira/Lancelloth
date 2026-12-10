@@ -250,6 +250,7 @@ function M.install()
     if lider and r.share and type(player.isPartySharedExperienceActive)=="function" and not player:isPartySharedExperienceActive() then g_game.partyShareExperience(true) end
   end
   local function travelTick()
+    if Lancelloth.TravelSystemV2 then travel=nil;return false end
     if not travel then return false end
     if not movementFree() or not nearNpc() then travel=nil;return true end
     if now<travel.at then return true end
@@ -375,7 +376,7 @@ function M.install()
     if type(root[k])=="table" then return root[k] end
   end
   onTalk(function(name,level,mode,text)
-    if cfg.enabled and not faulted and cfg.travel.learn and type(name)=="string" and name:lower()==cfg.travel.npc:lower() and sync() and nearNpc() then
+    if not Lancelloth.TravelSystemV2 and cfg.enabled and not faulted and cfg.travel.learn and type(name)=="string" and name:lower()==cfg.travel.npc:lower() and sync() and nearNpc() then
       local cities=nav.destinations(text)
       if #cities>0 then
         local catalog=npcCatalog(true)
@@ -415,7 +416,7 @@ function M.install()
     local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig,{exclude=function(i)
       local R=Lancelloth.Recovery
       local special=Lancelloth.ComboSpecial
-      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns())
+      return (i==2 and R and R.regenOwned and R.regenOwned()) or (i==3 and special and special.owns and special.owns()) or (i==16 and Lancelloth.TravelSystemV2==true)
     end})
     if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end
@@ -428,6 +429,7 @@ function M.install()
       commitConfig(nextCfg)
     end)
   end)
+  if not Lancelloth.TravelSystemV2 then
   UI.Button("NDBO | Viajar",function()
     if not sync() or not cfg.enabled or faulted or cfg.travel.npc=="" or cfg.travel.destination=="" or not movementFree() or not nearNpc() then
       warn("Lancelloth NDBO: configure NPC/destino, aproxime-se e desligue Cave/Target");return
@@ -445,6 +447,7 @@ function M.install()
       cfg=copy;storage[key]=copy;travel=nil
     end)
   end)
+  end -- legacy travel controls only when Travel V2 is unavailable
   UI.Button("NDBO | Sense",function()
     if not sync() or not cfg.enabled or faulted then return end
     senseCast(g_game.getAttackingCreature())
