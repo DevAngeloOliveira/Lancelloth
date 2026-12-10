@@ -172,7 +172,6 @@ function M.install()
     w.action.onClick=function() if open then action(open,not stay) end end
     w.toggle:setVisible(toggle~=nil)
     if toggle then
-      w.detail:addAnchor(AnchorRight,"toggle",AnchorLeft)
       w.toggle.onClick=function()
         local value=invoke(read)
         if type(value)~="boolean" then return end
@@ -304,6 +303,7 @@ function M.install()
         return
       end
       window=UI.createWidget("LbCcWindow",root)
+      window:hide()
       window:setWidth(w);window:setHeight(h)
       local shell=window.shell
       view=shell.content
@@ -319,7 +319,9 @@ function M.install()
       view.refresh.onClick=function() previewRows,previewScenario=nil,nil;render() end
     end
     previewRows,previewScenario=nil,nil
-    window:show();window:raise();window:focus();render()
+    render()
+    window:show();window:raise();window:focus()
+    refreshStatus()
   end
   setDefaultTab("Main")
   UI.Button("Lancelloth | Central",function()
