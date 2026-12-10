@@ -11,7 +11,9 @@ After updating/reloading, Main > Lancelloth | Central. Open the window on demand
 - Recovery/Cave/Target controls invoke the existing APIs, while Buff status reads its existing macro. Original editors remain authoritative.
 - NDBO provides read-only runtime configuration snapshot, per-section panel navigation and the existing actions. No duplicated macro or config store.
 - The control center does not claim server cooldown acknowledgement, storage safety, connection status, or enabled state without a source. UI status refreshes only while visible.
-- Cave/Target route, loot and priority editing still occurs in the native panels. Recovery, Combo and NDBO editing still opens their existing windows. The design board's full inline editing, simulation timeline and art are not implemented in this increment.
+- Cave/Target route, loot and priority editing still occurs in the native panels. Recovery, Combo and NDBO editing still opens their existing windows. The design board's full inline editing and art are not implemented in this increment. Combo now also offers an explicit eight-step temporal preview using observed players/monsters and percentage chakra; it is an estimate and never dispatches spells.
 
 ## Validation
 Added isolated status semantics test. Native APIs checked against OTCv8's UI/tab implementation and current Lancelloth. No OTClient runtime/visual regression executed here. Test at supported viewport sizes, with Main/Cave/Target/Tools/HP tabs, joined Target, combo profile changes, disabled/online states, NDBO dirty forms, repeated reload, and Escape/legacy fallback. Verify all preexisting hotkeys, macros and saved profiles remain unchanged.
+
+The NDBO runtime snapshot is fetched once per status refresh, and enabled-but-not-ready or faulted modules are marked unavailable. The planner supports the same optional player-area gate as the live Combo UP. Existing callers without the new fields preserve their behavior.

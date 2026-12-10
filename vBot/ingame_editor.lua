@@ -1225,6 +1225,22 @@ Lancelloth.Combo.plan = function(options)
   end
   return Lancelloth.Spells.plan(cfg.spellzTablez, options)
 end
+-- User-requested preview only. Uses current observed counts and chakra, no casts.
+function Lancelloth.Combo.preview()
+  if not player or not g_game.isOnline() then return nil,"offline" end
+  local specs=getSpectators()
+  local p=player:getPosition()
+  local mobs=comboEngine.countNearbyMonsters(specs,p,distance,getDistanceBetween)
+  local players=comboEngine.countVisiblePlayers(specs,player,p)
+  local chakra=manapercent()
+  if type(chakra)~="number" or chakra<0 or chakra>100 then chakra=nil end
+  local scenario={monsters=mobs,players=players}
+  local rows,err=Lancelloth.Combo.plan({steps=8,intervalMs=comboDelay,allowArea=true,
+    monsters=mobs,minAreaMonsters=distancia,visiblePlayers=players,minAreaPlayers=minAreaPlayers,
+    mana=chakra,manaUnit="percent"})
+  if not rows then return nil,err end
+  return rows,scenario
+end
 
 -- The existing Combo configuration is the only source of techniques.
 function Lancelloth.Combo.entries()

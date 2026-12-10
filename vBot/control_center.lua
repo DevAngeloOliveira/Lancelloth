@@ -68,13 +68,13 @@ local function ndboAction(name)
   action()
   return true
 end
-local function ndboState(key)
-  local s=call("ndboExtensions","snapshot")
+local function ndboState(key,s)
   if not s or not s.config or s.faulted then return nil end
-  if not key then return s.config.enabled end
+  if not s.config.enabled then return false end
+  if not s.ready then return nil end
+  if not key then return true end
   local r=s.config[key]
   if type(r)~="table" then return nil end
-  if not s.config.enabled then return false end
   if key=="travel" then return r.learn==true end
   return r.enabled==true
 end
@@ -129,6 +129,7 @@ function M.install()
   if M.installed then return true end
   local window,view,navButtons,tracked
   local page=1
+  local previewRows,previewScenario
   local function note(message)
     if view then view.footer:setText(message) end
   end
@@ -137,8 +138,10 @@ function M.install()
     local online=g_game and invoke(g_game.isOnline)
     view.online:setText(online==true and "ONLINE" or (online==false and "OFFLINE" or "SEM STATUS"))
     view.online:setColor(online==true and colors.on or colors.unknown)
+    local snapshot
+    if page==1 or page==6 then snapshot=call("ndboExtensions","snapshot") end
     for _,item in ipairs(tracked or {}) do
-      local value=invoke(item.read)
+      local value=invoke(item.read,snapshot)
       local label,color=M.statusText(value)
       item.row.state:setText(label);item.row.state:setColor(color)
       if item.toggle then
@@ -212,7 +215,7 @@ function M.install()
       healCard("healbot","Healing");healCard("healbot2","Fuga")
       caveCard();targetCard()
       card("Buffs","Sequencia e tempos originais.",buffState,function() return openHealing("Buff") end)
-      card("NDBO","Configuracao e automacoes auxiliares.",function() return ndboState() end,function() return ndboOpen(1) end)
+      card("NDBO","Configuracao e automacoes auxiliares.",function(snapshot) return ndboState(nil,snapshot) end,function() return ndboOpen(1) end)
       card("Time Spell","Temporizadores e HUD.",nil,function() return openWindow(TimeSpellWindow) end)
       card("Scripts","Macros e utilidades existentes.",nil,function() return openWindow(extrasWindow) end)
     elseif id=="combo" then
@@ -223,6 +226,21 @@ function M.install()
         section("INTERVALO: "..s.intervalMs.." ms | PERFIL: "..tostring(s.profile or "-"))
       end
       card("Editor de magias e perfis","Alteracao da lista no editor original.",nil,function() return openWindow(combozWindow) end)
+      card("Previa temporal","Simulacao de oito passos; nao envia magias.",nil,function()
+        local rows,scenario=call("Combo","preview")
+        if type(rows)~="table" or type(scenario)~="table" then return false end
+        previewRows,previewScenario=rows,scenario;render();return true
+      end,nil,"Simular",true)
+      if previewRows and previewScenario then
+        section("SIMULACAO | "..previewScenario.players.." jogadores / "..previewScenario.monsters.." monstros")
+        section("Estimativa; cooldown/consumo desconhecido pode alterar o resultado.")
+        for _,r in ipairs(previewRows) do
+          local w=g_ui.createWidget("LbCcSpellRow",view.rows)
+          w.formula:setText(r.spell or "Aguardar")
+          w.kind:setText(tostring(r.time).." ms")
+          w.timing:setText("Chakra: "..(type(r.mana)=="number" and string.format("%.1f%%",r.mana) or "?"))
+        end
+      end
       section("MAGIA / TIPO / CD E CHAKRA REGISTRADOS")
       local entries=call("Combo","entries")
       if type(entries)~="table" or #entries==0 then section("Nenhuma magia disponivel.") end
@@ -257,10 +275,10 @@ function M.install()
       card("Loot e seguranca","Configuracoes do TargetBot.",nil,function() return selectTab("Target") end)
       card("Battle","Filtros nativos do cliente.",nil,function() return ndboAction("Filtro Battle") end)
     elseif id=="ndbo" then
-      card("Geral NDBO","Ativacao global e tick.",function() return ndboState() end,function() return ndboOpen(1) end)
+      card("Geral NDBO","Ativacao global e tick.",function(snapshot) return ndboState(nil,snapshot) end,function() return ndboOpen(1) end)
       for _,entry in ipairs(ndboSections) do
         local title,key,index,description=entry[1],entry[2],entry[3],entry[4]
-        card(title,description,function() return ndboState(key) end,function() return ndboOpen(index) end)
+        card(title,description,function(snapshot) return ndboState(key,snapshot) end,function() return ndboOpen(index) end)
       end
       card("Destinos aprendidos","Consultar e selecionar destino.",nil,function() return ndboAction("Destinos") end)
       card("Viajar","Dialogo nativo com NPC configurado.",nil,function() return ndboAction("Viajar") end,nil,"Executar",true)
@@ -293,13 +311,14 @@ function M.install()
       for i,def in ipairs(pages) do
         local index=i
         local b=g_ui.createWidget("LbCcNav",shell.sidebar.navigation)
-        b:setText(def[2]);b.onClick=function() page=index;render() end
+        b:setText(def[2]);b.onClick=function() page=index;previewRows,previewScenario=nil,nil;render() end
         navButtons[i]=b
       end
       shell.sidebar.legacy.onClick=function() window:hide() end
       view.closeButton.onClick=function() window:hide() end
-      view.refresh.onClick=render
+      view.refresh.onClick=function() previewRows,previewScenario=nil,nil;render() end
     end
+    previewRows,previewScenario=nil,nil
     window:show();window:raise();window:focus();render()
   end
   setDefaultTab("Main")
