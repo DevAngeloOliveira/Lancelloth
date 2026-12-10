@@ -1,0 +1,247 @@
+-- Native vBot adapters for selected NDBO capabilities. Disabled by default.
+-- No external code loading, assets, profile replacement, or direct spell bypass.
+local M = {}
+function M.defaults()
+  return {
+    enabled=false,
+    regen={enabled=false, big="", resurrection="", hp=99, bigMs=1000, resurrectionMs=2000},
+    special={enabled=false, spell="", hp=30, range=5, cooldownMs=3000},
+    speed={enabled=false, spell="", cooldownMs=1200},
+    trainer={enabled=false, spell="", mana=90, cooldownMs=1200},
+    pet={enabled=false, name="", item=0, absentMs=2000, cooldownMs=5000},
+    summon1={enabled=false, name="", spell="", count=1, absentMs=1500, cooldownMs=3000},
+    summon2={enabled=false, name="", spell="", count=1, absentMs=1500, cooldownMs=3000},
+    summon3={enabled=false, name="", spell="", count=1, absentMs=1500, cooldownMs=3000},
+    exp={enabled=false, item=0, minutes=60},
+    follow={enabled=false, name="", attackTarget=false, distance=1, cooldownMs=500},
+    travel={npc="", destination="", delayMs=1000}
+  }
+end
+local function clean(s) return s:match("^%s*(.-)%s*$") end
+local function integer(n, min, max)
+  return type(n)=="number" and n>=min and n<=max and n%1==0
+end
+local bounds={hp={1,100},mana={1,100},range={1,12},distance={1,5},
+  cooldownMs={150,3600000},bigMs={150,3600000},resurrectionMs={150,3600000},
+  absentMs={500,60000},delayMs={500,10000},count={1,10},item={0,65535},minutes={1,1440}}
+local function check(input, shape)
+  if type(input)~="table" then return nil,"objeto esperado" end
+  local out={}
+  for k in pairs(input) do if shape[k]==nil then return nil,"campo desconhecido: "..tostring(k) end end
+  for k, default in pairs(shape) do
+    local v=input[k]
+    if v==nil then v=default end
+    if type(default)=="table" then
+      local err
+      out[k],err=check(v,default)
+      if not out[k] then return nil,k..": "..err end
+    elseif type(v)~=type(default) then return nil,"tipo invalido: "..k
+    elseif type(v)=="number" then
+      local b=bounds[k]
+      if not b or not integer(v,b[1],b[2]) then return nil,"numero invalido: "..k end
+      out[k]=v
+    elseif type(v)=="string" then
+      if #v>160 or v:find("%c") then return nil,"texto invalido: "..k end
+      out[k]=clean(v)
+    else out[k]=v end
+  end
+  return out
+end
+function M.validate(input)
+  local c,err=check(input,M.defaults())
+  if not c then return nil,err end
+  for _,key in ipairs({"special","speed","trainer","summon1","summon2","summon3"}) do
+    local r=c[key]
+    if r.enabled and r.spell=="" then return nil,key..": informe a magia" end
+    if r.enabled and r.name~=nil and r.name=="" then return nil,key..": informe o nome" end
+  end
+  if c.regen.enabled and c.regen.big=="" and c.regen.resurrection=="" then return nil,"regen: informe uma magia" end
+  if c.regen.enabled and c.regen.big~="" and c.regen.big:lower()==c.regen.resurrection:lower() then return nil,"regen: magias devem ser distintas" end
+  if c.pet.enabled and (c.pet.name=="" or c.pet.item<100) then return nil,"pet: nome e ID obrigatorios" end
+  if c.exp.enabled and c.exp.item<100 then return nil,"exp: ID obrigatorio" end
+  if c.follow.enabled and not c.follow.attackTarget and c.follow.name=="" then return nil,"follow: informe o nome ou attackTarget" end
+  return c
+end
+function M.regenSpell(r,step)
+  if r.big=="" then return r.resurrection,r.resurrectionMs end
+  if r.resurrection=="" or step<3 then return r.big,r.bigMs end
+  return r.resurrection,r.resurrectionMs
+end
+function M.advanceRegen(r,step)
+  if r.big=="" or r.resurrection=="" then return 1 end
+  return step%3+1
+end
+function M.install()
+  if type(storage)~="table" then return false end
+  local key="lancellothNdboExtensionsV1"
+  local cfg,err=M.validate(storage[key] or {})
+  if not cfg then warn("Lancelloth NDBO: configuracao invalida; original preservado: "..err);cfg=M.defaults() end
+  local scope,clock,readyAt=nil,nil,0
+  local due,missing={},{}
+  local pending,travel=nil,nil
+  local step=1
+  local function reset()
+    due,missing={},{}
+    pending,travel=nil,nil
+    step=1
+  end
+  local function sync()
+    local s
+    if player and g_game.isOnline() then
+      local world=""
+      if type(g_game.getWorldName)=="function" then
+        local ok,value=pcall(g_game.getWorldName)
+        if ok and type(value)=="string" then world=value end
+      end
+      s=world..":"..player:getName()
+    end
+    if s~=scope or (clock and now<clock) then
+      reset();scope=s;readyAt=now+5000
+    end
+    clock=now
+    return s~=nil and now>=readyAt
+  end
+  local function available(k) return now >= (due[k] or 0) end
+  local function wait(k,ms) due[k]=now+ms end
+  local function recoveryPending()
+    local r=Lancelloth.Recovery
+    return not r or not r.hasEligibleSpell or r.hasEligibleSpell()==true
+  end
+  local function cast(spell,source)
+    local registry=Lancelloth.Spells
+    return registry and registry.tryCast and registry.tryCast(spell,source)==true
+  end
+  local function item(id,onSelf)
+    if not findItem(id) then return false end
+    local gate=Lancelloth.InventoryGate
+    if not gate or not gate.dispatch then return false end
+    if onSelf then return gate.dispatch("ndbo","exp",1000,useWith,id,player)==true end
+    return gate.dispatch("ndbo","pet",1000,use,id)==true
+  end
+  local function movementFree()
+    return CaveBot and CaveBot.isOn and not CaveBot.isOn()
+      and TargetBot and TargetBot.isOn and not TargetBot.isOn()
+  end
+  local function nearNpc()
+    local npc=getCreatureByName(cfg.travel.npc)
+    if not npc or not npc:isNpc() then return nil end
+    local p,n=player:getPosition(),npc:getPosition()
+    if p.z~=n.z or getDistanceBetween(p,n)>2 then return nil end
+    return npc
+  end
+  local function travelTick()
+    if not travel then return false end
+    if not movementFree() or not nearNpc() then travel=nil;return true end
+    if now<travel.at then return true end
+    local texts={"hi",travel.destination,"yes"}
+    local ok,result=pcall(NPC.say,texts[travel.step])
+    if not ok or result==false then travel=nil;warn("Lancelloth NDBO: falha no dialogo");return true end
+    travel.step=travel.step+1
+    travel.at=now+cfg.travel.delayMs
+    if travel.step>3 then travel=nil end
+    return true
+  end
+  local function countNamed(name)
+    local count=0
+    local wanted=name:lower()
+    local pos=player:getPosition()
+    for _,c in ipairs(getSpectators()) do
+      if c~=player and c:getName():lower()==wanted and c:getPosition().z==pos.z then count=count+1 end
+    end
+    return count
+  end
+  local function absent(k,r,amount)
+    if countNamed(r.name)>=amount then missing[k]=nil;return false end
+    missing[k]=missing[k] or now
+    return now-missing[k]>=r.absentMs
+  end
+  local function tick()
+    if not sync() or not cfg.enabled then return end
+    if travelTick() then return end
+    local recovery=Lancelloth.Recovery
+    local r=cfg.regen
+    if pending and now>pending.expires then pending=nil end
+    if r.enabled and recovery and recovery.isEnabled and not recovery.isEnabled("healbot")
+        and not recoveryPending() and not pending and hppercent()<=r.hp and available("regen") then
+      local spell,ms=M.regenSpell(r,step)
+      wait("regen",300)
+      if cast(spell,"ndbo_regen") then pending={spell=spell:lower(),ms=ms,expires=now+2000} end
+      return
+    end
+    if recoveryPending() then return end
+    if isInPz() then return end
+    local t=g_game.getAttackingCreature()
+    r=cfg.special
+    if r.enabled and t and available("special") then
+      local p,q=player:getPosition(),t:getPosition()
+      if p.z==q.z and getDistanceBetween(p,q)<=r.range and t:getHealthPercent()<=r.hp then
+        wait("special",r.cooldownMs);cast(r.spell,"ndbo_special");return
+      end
+    end
+    r=cfg.speed
+    if r.enabled and available("speed") and (isParalyzed() or not hasHaste()) then
+      wait("speed",r.cooldownMs);cast(r.spell,"ndbo_speed");return
+    end
+    for _,k in ipairs({"summon1","summon2","summon3"}) do
+      r=cfg[k]
+      if r.enabled and available(k) and absent(k,r,r.count) then
+        wait(k,r.cooldownMs);cast(r.spell,"ndbo_"..k);return
+      end
+    end
+    r=cfg.pet
+    if r.enabled and available("pet") and absent("pet",r,1) then
+      wait("pet",r.cooldownMs);item(r.item,false);return
+    end
+    r=cfg.exp
+    if r.enabled and available("exp") then
+      wait("exp",5000)
+      if item(r.item,true) then wait("exp",r.minutes*60000) end
+      return
+    end
+    r=cfg.trainer
+    if r.enabled and not t and available("trainer") and manapercent()>=r.mana then
+      wait("trainer",r.cooldownMs);cast(r.spell,"ndbo_trainer");return
+    end
+    r=cfg.follow
+    if r.enabled and movementFree() and available("follow") then
+      local target=r.attackTarget and t or (r.name~="" and getCreatureByName(r.name) or nil)
+      if target and target~=player then
+        local p,q=player:getPosition(),target:getPosition()
+        if p.z==q.z and getDistanceBetween(p,q)>r.distance then
+          wait("follow",r.cooldownMs)
+          autoWalk(q,15,{precision=r.distance,ignoreNonPathable=false})
+        end
+      end
+    end
+  end
+  onTalk(function(name,level,mode,text)
+    if not cfg.enabled or not pending or not sync() or not pending or name~=player:getName() or type(text)~="string" then return end
+    if now<=pending.expires and clean(text):lower()==pending.spell then
+      wait("regen",pending.ms);step=M.advanceRegen(cfg.regen,step);pending=nil
+    end
+  end)
+  macro(150,function()
+    local ok,failure=pcall(tick)
+    if not ok then cfg.enabled=false;reset();warn("Lancelloth NDBO: desativado nesta sessao: "..tostring(failure)) end
+  end)
+  setDefaultTab("Tools")
+  UI.Button("NDBO | Configurar",function()
+    UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. IDs e magias dependem do servidor."},function(text)
+      local ok,value=pcall(json.decode,text)
+      if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
+      local nextCfg,why=M.validate(value)
+      if not nextCfg then warn("Lancelloth NDBO: "..why);return end
+      cfg=nextCfg;storage[key]=nextCfg;reset();readyAt=now+5000
+    end)
+  end)
+  UI.Button("NDBO | Viajar",function()
+    if not sync() or not cfg.enabled or cfg.travel.npc=="" or cfg.travel.destination=="" or not movementFree() or not nearNpc() then
+      warn("Lancelloth NDBO: configure NPC/destino, aproxime-se e desligue Cave/Target");return
+    end
+    travel={destination=cfg.travel.destination,step=1,at=now}
+  end)
+  return true
+end
+Lancelloth=Lancelloth or {}
+Lancelloth.ndboExtensions=M
+return M

@@ -38,3 +38,12 @@ setDefaultTab("Main")
 UI.Separator()
 UI.Label("by: @Lancelloth")
 UI.Separator()
+
+-- Optional NDBO adapters: failures never prevent the original loader from finishing.
+local ndboOk, ndboError = pcall(function()
+  dofile("/vBot/ndbo_extensions.lua")
+  if not Lancelloth or not Lancelloth.ndboExtensions then error("NDBO module unavailable") end
+  Lancelloth.ndboExtensions.install()
+end)
+if not ndboOk then warn("Lancelloth NDBO: " .. tostring(ndboError)) end
+setDefaultTab("Main")
