@@ -1,32 +1,32 @@
 {
   "potenabled": true,
-  "enabled": true,
-  "spellTable": [
-    {
-      "origin": "HP%",
-      "spell": "Haipa Regeneration",
-      "index": 1,
-      "value": 99,
-      "sign": "<",
-      "enabled": true
-    }
-  ],
   "itemTable": [
     {
       "origin": "HP",
       "enabled": true,
       "sign": "<",
       "value": 30,
-      "item": 11862,
-      "index": 1
+      "index": 1,
+      "item": 11862
     },
     {
       "origin": "MP",
       "enabled": true,
       "sign": "<",
       "value": 30,
-      "item": 11862,
-      "index": 2
+      "index": 2,
+      "item": 11862
     }
-  ]
+  ],
+  "spellTable": [
+    {
+      "origin": "HP%",
+      "spell": "Haipa Regeneration",
+      "index": 1,
+      "value": 99,
+      "enabled": true,
+      "sign": "<"
+    }
+  ],
+  "enabled": true
 }
