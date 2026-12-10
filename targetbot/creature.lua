@@ -13,6 +13,47 @@ TargetBot.Creature.resetConfigsCache = function()
   TargetBot.Creature.cached = 0
 end
 
+-- NDBO Creature List: exact names, one per line. Consult before regex cache.
+-- Keep existing storage key; never import or replace existing player data.
+local ignoreSource, ignored = nil, {}
+local function normalizedName(name)
+  return type(name) == "string" and name:match("^%s*(.-)%s*$"):lower() or ""
+end
+
+function TargetBot.Creature.isIgnored(name)
+  local raw = storage.creatureList
+  if type(raw) ~= "string" then raw = "" end
+  if raw ~= ignoreSource then
+    ignored = {}
+    for line in raw:gmatch("[^\r\n]+") do
+      local value = normalizedName(line)
+      if value ~= "" then ignored[value] = true end
+    end
+    ignoreSource = raw
+  end
+  return ignored[normalizedName(name)] == true
+end
+
+UI.Button("Creature List", function()
+  local raw = storage.creatureList
+  if raw ~= nil and type(raw) ~= "string" then
+    warn("Creature List: existing value is invalid; preserved")
+    return
+  end
+  UI.MultilineEditorWindow(raw or "", {
+    title = "Creature List",
+    description = "Monstros ignorados: um nome exato por linha. Afeta novos alvos e loot.",
+    width = 250, height = 150
+  }, function(text)
+    if type(text) ~= "string" or #text > 65536 then
+      warn("Creature List: invalid text or exceeds 64 KiB")
+      return
+    end
+    storage.creatureList = text
+    TargetBot.Creature.resetConfigsCache()
+  end)
+end)
+
 -- Treat names as comma-separated glob patterns, not raw regex. Existing
 -- explicit regex fields remain compatible; edits regenerate from the name.
 TargetBot.Creature.buildRegex = function(name)
@@ -76,6 +117,7 @@ end
 TargetBot.Creature.getConfigs = function(creature)
   if not creature then return {} end
   local name = creature:getName():trim():lower()
+  if TargetBot.Creature.isIgnored(name) then return {} end
   -- this function may be slow, so it will be using cache
   if TargetBot.Creature.configsCache[name] then
     return TargetBot.Creature.configsCache[name]
