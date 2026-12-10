@@ -33,3 +33,10 @@
 - Recovery.setEventDriven(false) desativa tarefa e listeners do Recovery, mantendo fallback. Runtime compartilhado pode permanecer ativo; Runtime.stop() desliga a bridge. Nenhuma UI, schema, configuração de regra ou produtor NDBO alterado. Se API não estiver disponível, fallback permanece.
 - tests/recovery_dispatch_test.lua: texlua, PASS: 33 recovery dispatch assertions, relógio e executor injetados. Blobs testados: recovery_dispatch.lua 77c463c6756fb7388ae0b7c1868e0d4f51626de4; teste 6cc53a57b7fcd253c548160c65c33656d04c2610. A integração hp.lua ainda necessita validação real; nenhum benchmark ou suíte integral.
 - REC-PERF-01 e consolidação Regen Duplo/Mystic, arbitration entre domínios e feedback de servidor continuam pendentes. eventStatus expõe contadores de avaliações e tentativas, não casts confirmados nem percentis.
+
+## Recovery — Regen Duplo
+- Usuário informou que testou e validou o piloto de eventos f6af7b4 no seu OT; relato qualitativo, sem métricas.
+- REC-01/NDBO-01: HP > Curas > Regen Duplo é o novo editor de uma única função (widgets nativos existentes). Recovery Dispatch Gate e lbRunRecovery são os responsáveis; Fuga tem prioridade, Regen Duplo preserva política anterior de pausa quando Cura convencional ligada.
+- NDBO-02: origem observada no ZIP custom ndbo(2).zip, scripts/user.lua, sequência Big, Big, Resurrection, HP <=99 e eco. Preservados parâmetros e guardas da adaptação anterior (300 ms retry, 2 s janela de eco, 5 s estabilização, delays configuráveis). Eco não comprova efeito do servidor.
+- Migração: lancellothRecoveryRegenV1 copia configuração válida e estado efetivo (master AND regen.enabled), preserva original. Edição futura independente do master; JSON legado não altera novo perfil. Em falha de instalação, executor legado não perde autoridade. O editor geral NDBO omite Regen quando a integração está instalada.
+- Teste puro: texlua tests/recovery_regen_test.lua, PASS: 42 dual regen assertions. Blobs locais conferidos com a árvore antes de publicar; teste não cobre UI, cliente ou suíte integral. Mystic e coordenação cross-domain ainda pendentes.
