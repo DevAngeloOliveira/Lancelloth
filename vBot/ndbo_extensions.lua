@@ -18,7 +18,8 @@ function M.defaults()
     stairs={enabled=false, ids="1666,6207,1948,435,7771,5542,8657,6264,1646,1648,1678,5291,1680,6905,6262,1664,13296,1067,13861,11931,1949,6896,6205,13926,1947,12097,615,8367", hotkey="Space", range=5, useItem=false, followFloors=false},
     dodge={enabled=false, effect=2132, cooldownMs=1000},
     party={enabled=false, leader="", members="", share=false, cooldownMs=2000},
-    sense={enabled=false, name="", spell="sense", cooldownMs=1500}, schedulerMs=150
+    sense={enabled=false, name="", spell="sense", cooldownMs=1500, hud=false, auto=false},
+    crossing={enabled=false, ids="1948,595,1067,1080,386", item=1111, spell="skip", up="jump up", down="jump down"}, schedulerMs=150
   }
 end
 local function clean(s) return s:match("^%s*(.-)%s*$") end
@@ -66,6 +67,7 @@ function M.validate(input)
   if c.follow.enabled and not c.follow.attackTarget and c.follow.name=="" then return nil,"follow: informe o nome ou attackTarget" end
   if c.party.enabled and c.party.leader=="" then return nil,"party: informe lider" end
   if c.sense.enabled and c.sense.spell=="" then return nil,"sense: informe magia" end
+  if c.crossing.enabled and c.crossing.ids=="" then return nil,"travessia: informe IDs" end
   return c
 end
 function M.regenSpell(r,step)
@@ -86,6 +88,11 @@ function M.install()
   dofile("/vBot/ndbo_navigation.lua")
   local nav=Lancelloth.ndboNavigation
   if not nav then return false end
+  local uiModule
+  local okUI,errUI=pcall(dofile,"/vBot/ndbo_ui.lua")
+  if okUI then uiModule=Lancelloth.ndboUI else warn("NDBO UI: "..tostring(errUI)) end
+  local hud
+  if uiModule then local ok,v=pcall(uiModule.createHud);if ok then hud=v end end
   if not cfg then warn("Lancelloth NDBO: configuracao invalida; original preservado: "..err);cfg=M.defaults() end
   local scope,clock,readyAt=nil,nil,0
   local due,missing={},{}
@@ -93,9 +100,11 @@ function M.install()
   local transition,trackedId,sensePending,senseResult=nil,nil,nil,nil
   local lastTick=0
   local stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
+  local crossingSet=nav.ids(cfg.crossing.ids)
   local faulted=false
   local step=1
   local function reset()
+    if hud then pcall(hud,nil) end
     due,missing={},{}
     pending,travel=nil,nil
     transition,trackedId,sensePending,senseResult=nil,nil,nil,nil
@@ -151,10 +160,36 @@ function M.install()
     if not tile then return nil end
     for _,it in ipairs(tile:getItems()) do if stairsSet[it:getId()] then return it end end
   end
+  local function crossingItem(p)
+    if not cfg.crossing.enabled then return nil end
+    local tile=p and g_map.getTile(p)
+    if not tile then return nil end
+    for _,it in ipairs(tile:getItems()) do if crossingSet[it:getId()] then return it end end
+  end
   local function stairStep(p)
-    local it=allowedStair(p)
+    local it=allowedStair(p) or crossingItem(p)
     local d=nav.distance(player:getPosition(),p)
-    if not it or not d then return false end
+    if not d then return false end
+    local r=cfg.crossing
+    if transition and r.enabled then
+      local special=crossingItem(p)
+      if special and d<=1 then
+        local id=special:getId()
+        if id==1948 then return use(special)~=false end
+        if id==386 and d==0 and r.spell~="" then return cast(r.spell,"ndbo_crossing") end
+        if id~=386 and r.item>=100 and findItem(r.item) then
+          local gate=Lancelloth.InventoryGate
+          if gate and gate.dispatch then return gate.dispatch("ndbo","crossing",1000,useWith,r.item,special)==true end
+        end
+      elseif not it and d==0 and transition.toZ then
+        local spell=transition.toZ<p.z and r.up or r.down
+        if spell~="" then return cast(spell,"ndbo_crossing") end
+      end
+    end
+    if not it then
+      if transition and r.enabled and d>0 then return autoWalk(p,12,{precision=0,ignoreNonPathable=false})==true end
+      return false
+    end
     if d<=1 and cfg.stairs.useItem then return use(it)~=false end
     if d==0 then return false end
     return autoWalk(p,12,{precision=0,ignoreNonPathable=true})==true
@@ -240,8 +275,19 @@ function M.install()
     missing[k]=missing[k] or now
     return now-missing[k]>=r.absentMs
   end
+  local function senseCast(target)
+    local r=cfg.sense
+    if not r.enabled or not available("sense") or recoveryPending() then return false end
+    local name=r.name~="" and r.name or (target and target:isPlayer() and target:getName())
+    if not name or name:find('[%c"]') then return false end
+    wait("sense",r.cooldownMs)
+    local spells=Lancelloth.Spells
+    if spells and spells.tryCast(r.spell,"ndbo_sense",name) then sensePending={name=name,expires=now+2000};return true end
+    return false
+  end
   local function tick()
     if not sync() or not cfg.enabled or faulted then return end
+    if senseResult and now>senseResult.expires then senseResult=nil;if hud then hud(nil) end end
     if now<lastTick+cfg.schedulerMs then return end
     lastTick=now
     if travelTick() then return end
@@ -259,6 +305,7 @@ function M.install()
     partyTick()
     if isInPz() then return end
     local t=g_game.getAttackingCreature()
+    if sensePending and now>sensePending.expires then sensePending=nil end
     local tracked
     if cfg.follow.enabled then
       if cfg.follow.attackTarget then tracked=t elseif cfg.follow.name~="" then tracked=getCreatureByName(cfg.follow.name) end
@@ -296,6 +343,7 @@ function M.install()
     if r.enabled and not t and available("trainer") and manapercent()>=r.mana then
       wait("trainer",r.cooldownMs);cast(r.spell,"ndbo_trainer");return
     end
+    if cfg.sense.auto and cfg.sense.enabled and not sensePending and senseCast(t) then return end
     r=cfg.follow
     if r.enabled and movementFree() and available("follow") then
       local target=r.attackTarget and t or (r.name~="" and getCreatureByName(r.name) or nil)
@@ -311,7 +359,7 @@ function M.install()
   onCreaturePositionChange(function(creature,newPos,oldPos)
     if not cfg.enabled or faulted or not cfg.follow.enabled or not cfg.stairs.enabled or not cfg.stairs.followFloors or not trackedId then return end
     if not sync() or not trackedId or creature:getId()~=trackedId or not newPos or not oldPos or newPos.z==oldPos.z then return end
-    if oldPos.z==player:getPosition().z and allowedStair(oldPos) then transition={pos={x=oldPos.x,y=oldPos.y,z=oldPos.z},expires=now+5000} end
+    if oldPos.z==player:getPosition().z and (allowedStair(oldPos) or crossingItem(oldPos) or (cfg.crossing.enabled and math.abs(newPos.z-oldPos.z)==1)) then transition={pos={x=oldPos.x,y=oldPos.y,z=oldPos.z},toZ=newPos.z,expires=now+5000} end
   end)
   local learnedKey="lancellothNdboTravelCatalogV1"
   local function npcCatalog(create)
@@ -349,20 +397,29 @@ function M.install()
     local sqm=tonumber(text:match("(%d+)%s*[sS][qQ][mM]")) or tonumber(text:match("(%d+)%s+[fF]ields?"))
     if distance=="FORA DA TELA" and not sqm then return end
     senseResult={name=sensePending.name,direction=direction,distance=distance,sqm=sqm,expires=now+5000};sensePending=nil
+    if hud and cfg.sense.hud then hud(senseResult) end
   end)
   macro(150,function()
     local ok,failure=pcall(tick)
     if not ok and not faulted then faulted=true;reset();warn("Lancelloth NDBO: desativado nesta sessao: "..tostring(failure)) end
   end)
+  local function commitConfig(nextCfg)
+    cfg=nextCfg;storage[key]=nextCfg;reset();faulted=false;readyAt=now+5000
+    stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
+    crossingSet=nav.ids(cfg.crossing.ids)
+  end
   setDefaultTab("Tools")
-  UI.Button("NDBO | Configurar",function()
+  if uiModule then
+    local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig)
+    if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
+  end
+  UI.Button("NDBO | Configurar JSON",function()
     UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. IDs e magias dependem do servidor."},function(text)
       local ok,value=pcall(json.decode,text)
       if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
       local nextCfg,why=M.validate(value)
       if not nextCfg then warn("Lancelloth NDBO: "..why);return end
-      cfg=nextCfg;storage[key]=nextCfg;reset();faulted=false;readyAt=now+5000
-      stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
+      commitConfig(nextCfg)
     end)
   end)
   UI.Button("NDBO | Viajar",function()
@@ -383,14 +440,8 @@ function M.install()
     end)
   end)
   UI.Button("NDBO | Sense",function()
-    local r=cfg.sense
-    if not sync() or not cfg.enabled or faulted or not r.enabled or not available("sense") or recoveryPending() then return end
-    local target=g_game.getAttackingCreature()
-    local name=r.name~="" and r.name or (target and target:isPlayer() and target:getName())
-    if not name or name:find('[%c"]') then return end
-    wait("sense",r.cooldownMs)
-    local spells=Lancelloth.Spells
-    if spells and spells.tryCast(r.spell,"ndbo_sense",name) then sensePending={name=name,expires=now+2000} end
+    if not sync() or not cfg.enabled or faulted then return end
+    senseCast(g_game.getAttackingCreature())
   end)
   UI.Button("NDBO | Resultado Sense",function()
     if not sync() or not senseResult or now>senseResult.expires then warn("Sense: sem resposta recente");return end

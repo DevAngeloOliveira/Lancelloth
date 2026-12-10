@@ -28,3 +28,10 @@ Testes isolados em tests/ndbo_extensions_test.lua. Smoke test necessario no clie
 - Travel learn por NPC cadastrado, proximo, e mundo conhecido; catalogo separado, selecao manual.
 - Sense manual com resultado textual recente, sem HUD grafico; Filtro Battle usa checkboxes nativos. schedulerMs limita apenas o tick NDBO (150–1000ms).
 - Nenhum OTUI alterado. Novos recursos automaticos opt-in. Testes de helpers escritos, sem execucao integral ou validacao do cliente nesta rodada. Variantes, navegacao por jump/kunai, filtros especiais, UI grafica e auditoria completa Cave/Target continuam pendentes.
+
+## Terceiro incremento — painel nativo, Sense e travessia
+- Painel de configuracao separado com 17 paginas, checkboxes e editores nativos, validacao antes de salvar, descarte explicito e JSON avancado preservado. Novo OTUI isolado utiliza MainWindow e estilos Lb existentes. Nenhum OTUI anterior substituido.
+- Sense: automacao opcional e label nativa no mapa com direcao/distancia/SQM confirmado na mensagem, expira em cinco segundos; sem textura externa, sem substituir onGeometryChange. Nao e replica grafica pixel a pixel do HUD da NDBO.
+- Travessia: IDs 1948,595,1067,1080,386, item 1111, skip/jump up/jump down da origem follow.lua. Opt-in, tentativa somente apos transicao observada; exige Cave/Target desligados. O ID de item/magias deve ser confirmado no servidor. Sem alegar que todos os obstaculos sao suportados.
+- CaveBot: revisao pontual de cavebot/follow.lua (duplicata OpenDoors, sem suporte a chave), buy_supplies.lua (sete slots legados; mantido Supplies.getItemsData nativo), travel.lua (mesmo fluxo, sem confirmacao). Nao substituir esses arquivos por versoes antigas. Auditoria dos demais arquivos segue pendente.
+- Teste puro de aplicacao de secao adicionado. Sem homologacao do cliente ou execucao integral de testes.
