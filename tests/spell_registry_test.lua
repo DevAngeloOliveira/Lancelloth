@@ -43,7 +43,7 @@ local plan=assert(M.plan(entries,opts,{one={manaCost=10,cooldownMs=3000},two={ma
 eq(plan[1].spell,'one');eq(plan[2].spell,'two');eq(plan[3].spell,'area');eq(plan[4].spell,nil);eq(plan[5].mana,0)
 eq(opts.mana,30);eq(entries[1].spellz,'one')
 local p=assert(M.plan(entries,{steps=3,intervalMs=1000,allowArea=true,monsters=2}))
-eq(p[1].spell,'one');eq(p[2].spell,'two');eq(p[3].spell,'one')
+eq(p[1].spell,'one');eq(p[2].spell,'two');eq(p[3].spell,'area')
 eq(M.plan(entries,{steps=65,intervalMs=1}),nil)
 eq(M.plan(entries,{steps=1,intervalMs=1,monsters='bad'}),nil)
 eq(M.plan(entries,{steps=1,intervalMs=1,mana=-1}),nil)

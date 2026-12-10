@@ -73,7 +73,7 @@ LancellothComboLabWindow < MainWindow
   local function show(w)
     w:show();w:raise();w:focus()
   end
-  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,reserveEdit,areaLabel
+  local scenarioWindow,mode,stepEdit,intervalEdit,mobEdit,manaEdit,reserveEdit,areaLabel,playersEdit
   local area=true
   local scenarioUnit
   local function report(r,optimized)
@@ -132,9 +132,10 @@ LancellothComboLabWindow < MainWindow
       UI.Label("Usa a lista de Combo atual; nao altera a rotacao.",body)
       stepEdit=field(body,"Passos (1-16)",8)
       intervalEdit=field(body,"Intervalo (ms)",1000)
-      mobEdit=field(body,"Monstros proximos",0)
+      mobEdit=field(body,"Monstros elegiveis (ate 3 SQM)",0)
       manaEdit=field(body,"Chakra inicial (0-100 em modo %, vazio = ?)", "")
       reserveEdit=field(body,"Reserva de chakra (mesma unidade, simulacao)",0)
+      playersEdit=field(body,"Outros jogadores visiveis (somente UP)",0)
       button(body,"Consultar custos de Recovery",function()
         local recovery=Lancelloth and Lancelloth.Recovery
         if not recovery or type(recovery.resourceContext)~="function" then return "Recovery indisponivel." end
@@ -159,10 +160,11 @@ LancellothComboLabWindow < MainWindow
         local steps,interval,monsters=numeric(stepEdit:getText()),numeric(intervalEdit:getText()),numeric(mobEdit:getText())
         local raw=trim(manaEdit:getText());local mp=numeric(raw)
         local reserve=numeric(trim(reserveEdit:getText()))
+        local visiblePlayers=numeric(trim(playersEdit:getText()))
         if not steps or steps<1 or steps>16 or steps%1~=0 or not interval or interval<=0 or interval>60000
-            or not monsters or monsters%1~=0 or (raw~="" and not mp) or not reserve
+            or not monsters or monsters%1~=0 or not visiblePlayers or visiblePlayers%1~=0 or (raw~="" and not mp) or not reserve
             or (reserve>0 and not mp) or (scenarioUnit=="percent" and ((mp and mp>100) or reserve>100)) then return "Parametros invalidos." end
-        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,reserveMana=reserve,allowArea=area},mode)
+        local result,err=callbacks.compare({steps=steps,intervalMs=interval,monsters=monsters,mana=mp,manaUnit=scenarioUnit,reserveMana=reserve,allowArea=true,mode=area and "combo_up" or "combo",visiblePlayers=visiblePlayers},mode)
         if not result then return "Nao aplicado: "..tostring(err) end
         return report(result,mode)
       end)
@@ -172,6 +174,7 @@ LancellothComboLabWindow < MainWindow
     scenarioUnit=s.manaUnit
     intervalEdit:setText(tostring(s.intervalMs or 1000))
     mobEdit:setText(tostring(s.monsters or 0))
+    playersEdit:setText(tostring(s.visiblePlayers or 0))
     manaEdit:setText(tostring(s.mana or ""))
     show(scenarioWindow)
   end

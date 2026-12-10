@@ -3,6 +3,22 @@
 -- Publica Lancelloth.comboEngine e retorna M.
 
 local M = {}
+M.areaRange = 3
+M.minAreaMonsters = 2
+M.minAreaPlayers = 3
+
+-- Shared policy for real execution and offline scenarios. The simulator's
+-- monster/player inputs are already filtered counts, not raw spectators.
+function M.areaAllowed(state)
+  local players = tonumber(state.minAreaPlayers)
+  return state.allowArea and ((tonumber(state.specAmount) or 0) >= (tonumber(state.minAreaMonsters) or M.minAreaMonsters)
+    or (players and players > 0 and (tonumber(state.visiblePlayers) or 0) >= players)) and true or false
+end
+function M.simulationState(opts)
+  return {isAttacking=true, allowArea=opts.allowArea~=false, allowCombo=true,
+    specAmount=opts.monsters or 0, minAreaMonsters=opts.minAreaMonsters or M.minAreaMonsters,
+    visiblePlayers=opts.visiblePlayers or 0, minAreaPlayers=opts.mode=="combo_up" and M.minAreaPlayers or nil}
+end
 
 local function defaultDistance(p1, p2)
   if type(p1) ~= "table" or type(p2) ~= "table" then
@@ -96,11 +112,7 @@ function M.selectComboSpell(entries, state, runtime)
     return nil, reasons
   end
 
-  local specAmount = tonumber(state.specAmount) or 0
-  local minAreaMonsters = tonumber(state.minAreaMonsters) or 2
-  local visiblePlayers = tonumber(state.visiblePlayers) or 0
-  local minAreaPlayers = tonumber(state.minAreaPlayers)
-  local playerThreshold = minAreaPlayers and minAreaPlayers > 0 and visiblePlayers >= minAreaPlayers
+  local areaEligible = M.areaAllowed(state)
   local allowArea = state.allowArea and true or false
   local allowCombo = state.allowCombo and true or false
 
@@ -108,7 +120,7 @@ function M.selectComboSpell(entries, state, runtime)
     if type(entry) == "table" and entry.enabled then
       local origin = entry.originz
       if allowArea and origin == "AREA" then
-        if specAmount >= minAreaMonsters or playerThreshold then
+        if areaEligible then
           if checkSpellReady(entry.spellz, runtime, reasons, idx, origin) then
             return entry, reasons
           end

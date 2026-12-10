@@ -208,6 +208,19 @@ function M.new(storage)
   return api
 end
 
+local function comboPolicy()
+  local model=Lancelloth and Lancelloth.comboEngine
+  if model and type(model.simulationState)=="function" then return model end
+  -- Native executor accepts /vBot; plain Lua test runners use the repo root.
+  local ok,result=pcall(dofile,"/vBot/combo_engine.lua")
+  model=(ok and type(result)=="table" and result) or (Lancelloth and Lancelloth.comboEngine)
+  if not model then
+    ok,result=pcall(dofile,"vBot/combo_engine.lua")
+    model=(ok and type(result)=="table" and result) or (Lancelloth and Lancelloth.comboEngine)
+  end
+  if model and type(model.simulationState)=="function" then return model end
+end
+
 -- Dry-run rotation; no client, say, damage assumptions, or persisted state.
 function M.plan(entries, opts, metadata)
   if type(entries)~="table" or type(opts)~="table" then return nil,"invalid input" end
@@ -225,7 +238,12 @@ function M.plan(entries, opts, metadata)
   if reserve>0 and not finite(opts.mana) then return nil,"initial chakra required for reserve" end
   if opts.monsters~=nil and (not finite(opts.monsters) or opts.monsters<0) then return nil,"invalid monster count" end
   if opts.minAreaMonsters~=nil and (not finite(opts.minAreaMonsters) or opts.minAreaMonsters<0) then return nil,"invalid area threshold" end
+  if opts.visiblePlayers~=nil and (not finite(opts.visiblePlayers) or opts.visiblePlayers<0 or opts.visiblePlayers%1~=0) then return nil,"invalid player count" end
+  if opts.mode~=nil and opts.mode~="combo" and opts.mode~="combo_up" then return nil,"invalid combo mode" end
   if not finite((steps-1)*interval) then return nil,"invalid horizon" end
+  local engine=comboPolicy()
+  if not engine then return nil,"combo policy unavailable" end
+  local state=engine.simulationState(opts)
   local simulated=M.new({})
   simulated.sync("simulation",0,"simulation","simulation")
   local mana=opts.mana
@@ -238,21 +256,16 @@ function M.plan(entries, opts, metadata)
   local result,cursor={},0
   for step=1,steps do
     local time=(step-1)*interval
-    local selected
-    for offset=1,#entries do
-      local i=((cursor+offset-1)%#entries)+1
-      local e=entries[i]
-      if type(e)=="table" and e.enabled==true and
-          (e.originz=="COMBO" or (e.originz=="AREA" and opts.allowArea
-            and (opts.monsters or 0)>=(opts.minAreaMonsters or 3))) then
-        local meta=simulated.get(e.spellz) or {}
-        local available=reserve>0 and math.max(0,mana-reserve) or mana
-        local safe=reserve==0 or (finite(meta.manaCost) and mana>=reserve and mana-meta.manaCost>=reserve)
-        if safe and simulated.canAttempt(e.spellz,time,available) then
-          selected=e;cursor=i;break
-        end
-      end
-    end
+    local runtime={canCast=function(spell)
+      local meta=simulated.get(spell) or {}
+      local available=reserve>0 and math.max(0,mana-reserve) or mana
+      local safe=reserve==0 or (finite(meta.manaCost) and mana>=reserve and mana-meta.manaCost>=reserve)
+      if not safe then return false,"chakra_reserve" end
+      return simulated.canAttempt(spell,time,available)
+    end}
+    local index=engine.dispatchRotation(entries,cursor,state,runtime,function() return true end)
+    local selected=index and entries[index]
+    if index then cursor=index end
     if selected then
       local meta=simulated.get(selected.spellz) or {}
       if finite(mana) and meta.manaCost then mana=mana-meta.manaCost end
