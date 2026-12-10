@@ -1,0 +1,126 @@
+-- Native Lancelloth modal; edits one feature at a time, never mutates live config.
+local M={}
+local sections={
+  {"Geral",nil,{"enabled","schedulerMs"}},
+  {"Regeneracao dupla","regen",{"enabled","big","resurrection","hp","bigMs","resurrectionMs"}},
+  {"Especiais","special",{"enabled","spell","hp","range","cooldownMs"}},
+  {"Super Speed","speed",{"enabled","spell","cooldownMs"}},
+  {"Treino de chakra","trainer",{"enabled","spell","mana","cooldownMs"}},
+  {"Pet","pet",{"enabled","name","item","absentMs","cooldownMs"}},
+  {"Summon 1","summon1",{"enabled","name","spell","count","absentMs","cooldownMs"}},
+  {"Summon 2","summon2",{"enabled","name","spell","count","absentMs","cooldownMs"}},
+  {"Summon 3","summon3",{"enabled","name","spell","count","absentMs","cooldownMs"}},
+  {"Pocao de EXP","exp",{"enabled","item","minutes"}},
+  {"Follow","follow",{"enabled","name","attackTarget","distance","cooldownMs"}},
+  {"Escadas","stairs",{"enabled","ids","hotkey","range","useItem","followFloors"}},
+  {"Travessia especial","crossing",{"enabled","ids","item","spell","up","down"}},
+  {"Desvio de boss","dodge",{"enabled","effect","cooldownMs"}},
+  {"Party","party",{"enabled","leader","members","share","cooldownMs"}},
+  {"Travel","travel",{"npc","destination","delayMs","learn"}},
+  {"Sense","sense",{"enabled","name","spell","cooldownMs","hud","auto"}}
+}
+local labels={enabled="Ativar",schedulerMs="Tick (ms)",big="Big Regen",resurrection="Resurrection",
+  hp="HP (%)",mana="Chakra (%)",bigMs="Big (ms)",resurrectionMs="Resurrection (ms)",spell="Magia",
+  range="Alcance",cooldownMs="Intervalo (ms)",name="Nome",item="ID do item",count="Quantidade",
+  absentMs="Ausencia (ms)",minutes="Duracao (min)",attackTarget="Seguir alvo atacado",
+  distance="Distancia",ids="IDs (virgula)",hotkey="Tecla",useItem="Usar escada",
+  followFloors="Seguir entre pisos",effect="ID do efeito",leader="Lider",members="Membros (virgula)",
+  share="Shared EXP",npc="NPC",destination="Destino",delayMs="Dialogo (ms)",learn="Aprender destinos",
+  hud="Exibir indicador",auto="Sense automatico",up="Magia subir",down="Magia descer"}
+local function copy(t)
+  local out={}
+  for k,v in pairs(t) do out[k]=type(v)=="table" and copy(v) or v end
+  return out
+end
+function M.applySection(current,index,values,validate)
+  local section=sections[index]
+  if not section or type(values)~="table" then return nil,"secao invalida" end
+  local draft=copy(current)
+  local target=section[2] and draft[section[2]] or draft
+  for _,k in ipairs(section[3]) do
+    local v=values[k]
+    if type(target[k])=="number" then v=tonumber(v) end
+    if type(v)~=type(target[k]) then return nil,"campo invalido: "..k end
+    target[k]=v
+  end
+  return validate(draft)
+end
+function M.create(getConfig,validate,commit)
+  local window=g_ui.createWidget("LbNdboConfigWindow",g_ui.getRootWidget())
+  if not window then return nil end
+  window:hide()
+  local page,fields=1,{}
+  local baseline
+  local function render()
+    baseline=getConfig()
+    local section=sections[page]
+    local data=section[2] and baseline[section[2]] or baseline
+    window.fields:destroyChildren();fields={}
+    window.heading:setText(section[1].." ("..page.."/"..#sections..")")
+    window.status:setText("Altere os campos e clique em Salvar.")
+    for _,k in ipairs(section[3]) do
+      local v=data[k]
+      local row
+      if type(v)=="boolean" then
+        row=g_ui.createWidget("LbNdboBoolRow",window.fields)
+        row.value:setText(labels[k] or k)
+        row.value:setChecked(v)
+      else
+        row=g_ui.createWidget("LbNdboTextRow",window.fields)
+        row.caption:setText(labels[k] or k)
+        row.value:setText(tostring(v))
+      end
+      fields[k]={widget=row.value,kind=type(v)}
+    end
+    window.previous:setEnabled(page>1)
+    window.next:setEnabled(page<#sections)
+  end
+  local function values()
+    local out={}
+    for k,f in pairs(fields) do
+      if f.kind=="boolean" then out[k]=f.widget:isChecked()
+      else out[k]=f.widget:getText() end
+    end
+    return out
+  end
+  local function dirty()
+    local data=sections[page][2] and baseline[sections[page][2]] or baseline
+    for k,v in pairs(values()) do
+      if type(data[k])=="number" then v=tonumber(v) end
+      if data[k]~=v then return true end
+    end
+    return false
+  end
+  local function go(delta)
+    if dirty() then window.status:setText("Salve ou descarte as alteracoes antes de trocar.");return end
+    page=math.max(1,math.min(#sections,page+delta));render()
+  end
+  window.previous.onClick=function() go(-1) end
+  window.next.onClick=function() go(1) end
+  window.discard.onClick=render
+  window.save.onClick=function()
+    local result,err=M.applySection(getConfig(),page,values(),validate)
+    if not result then window.status:setText(tostring(err));return end
+    commit(result);render();window.status:setText("Configuracao salva.")
+  end
+  window.close.onClick=function() window:hide() end
+  return function() render();window:show();window:raise();window:focus() end
+end
+function M.createHud()
+  local interface=modules and modules.game_interface
+  local map=interface and interface.getMapPanel and interface.getMapPanel()
+  if not map then return nil end
+  local widget=g_ui.createWidget("LbNdboSenseHud",map)
+  if not widget then return nil end
+  widget:hide()
+  return function(result)
+    if not result then widget:hide();return end
+    local dirs={north="N",south="S",east="L",west="O",["north-east"]="NE",
+      ["north-west"]="NO",["south-east"]="SE",["south-west"]="SO"}
+    widget:setText(result.name.." | "..(dirs[result.direction] or "-").." | "..result.distance.." | SQM: "..tostring(result.sqm or "?"))
+    widget:show()
+  end
+end
+Lancelloth=Lancelloth or {}
+Lancelloth.ndboUI=M
+return M

@@ -1,0 +1,113 @@
+LbNdboBoolRow < Panel
+  height: 24
+  CheckBox
+    id: value
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    font: verdana-11px-rounded
+    margin-left: 4
+
+LbNdboTextRow < Panel
+  height: 26
+  Label
+    id: caption
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 118
+    font: verdana-11px-rounded
+    margin-left: 4
+  TextEdit
+    id: value
+    anchors.left: caption.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    height: 20
+    font: verdana-11px-rounded
+    margin-right: 4
+
+LbNdboConfigWindow < MainWindow
+  size: 340 330
+  text: - LANCELLOTH | NDBO -
+  font: verdana-11px-rounded
+  color: pink
+  @onEscape: self:hide()
+
+  Button
+    id: previous
+    text: <
+    anchors.top: parent.top
+    anchors.left: parent.left
+    size: 28 20
+
+  Button
+    id: next
+    text: >
+    anchors.top: parent.top
+    anchors.right: parent.right
+    size: 28 20
+
+  Label
+    id: heading
+    anchors.left: previous.right
+    anchors.right: next.left
+    anchors.verticalCenter: previous.verticalCenter
+    text-align: center
+    font: verdana-11px-rounded
+    color: yellow
+
+  Panel
+    id: fields
+    anchors.top: previous.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: status.top
+    margin-top: 8
+    margin-bottom: 5
+    layout:
+      type: verticalBox
+
+  LbHint
+    id: status
+    anchors.bottom: save.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-bottom: 4
+    height: 28
+    text-auto-resize: false
+
+  LbFooterAction
+    id: save
+    text: Salvar
+    anchors.bottom: parent.bottom
+    anchors.left: parent.left
+    size: 80 22
+    color: green
+
+  LbFooterAction
+    id: discard
+    text: Descartar
+    anchors.bottom: save.bottom
+    anchors.left: save.right
+    margin-left: 4
+    size: 80 22
+
+  LbFooterAction
+    id: close
+    text: Fechar
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    size: 70 22
+    color: yellow
+
+LbNdboSenseHud < Label
+  anchors.top: parent.top
+  anchors.horizontalCenter: parent.horizontalCenter
+  margin-top: 35
+  width: 280
+  height: 24
+  text-align: center
+  font: verdana-11px-rounded
+  color: #00ff00
+  background-color: #00000088
+  phantom: true
