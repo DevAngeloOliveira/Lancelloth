@@ -1200,6 +1200,23 @@ upicone = addIcon("UP", {item=2137, text="UP"},upzs)
 -- Read-only diagnostic of the existing Combo list. No spells are cast.
 Lancelloth = Lancelloth or {}
 Lancelloth.Combo = Lancelloth.Combo or {}
+-- UI adapter: the existing macro owns its state, timing and native icon.
+function Lancelloth.Combo.status()
+  local cfg=storage[combozPanelName]
+  local profiles=type(cfg)=="table" and cfg.comboProfiles
+  local slot=type(profiles)=="table" and type(profiles.slots)=="table" and profiles.slots[profiles.current]
+  return {normal=Combuz:isOn(),up=upzs:isOn(),intervalMs=comboDelay,
+    areaPlayers=minAreaPlayers,areaMonsters=distancia,areaDistance=distance,
+    profile=type(slot)=="table" and slot.name or nil}
+end
+function Lancelloth.Combo.setEnabled(mode,enabled)
+  if type(enabled)~="boolean" then return false end
+  local m
+  if mode=="normal" then m=Combuz elseif mode=="up" then m=upzs end
+  if not m then return false end
+  if enabled then m:setOn() else m:setOff() end
+  return m:isOn()==enabled
+end
 Lancelloth.Combo.plan = function(options)
   if not Lancelloth.Spells then return nil, "spell registry unavailable" end
   local cfg = storage[combozPanelName]
