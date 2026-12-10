@@ -1,7 +1,7 @@
 {
   "targeting": [
     {
-      "chase": true,
+      "chase": false,
       "name": "*",
       "lure": false,
       "rpSafe": false,
