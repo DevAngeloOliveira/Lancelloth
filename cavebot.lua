@@ -39,6 +39,14 @@ UI.Separator()
 UI.Label("by: @Lancelloth")
 UI.Separator()
 
+-- Optional Silver Keep visual preview. Original UI remains the default.
+local silverOk,silverError=pcall(function()
+  dofile("/vBot/silver_keep.lua")
+  local service,why=Lancelloth.silverKeep.install(configName)
+  if not service then warn("Silver Keep: "..tostring(why)) end
+end)
+if not silverOk then warn("Silver Keep: "..tostring(silverError)) end
+
 -- Travel V2 supplied by the user, installed in Tools before the legacy adapter.
 local travelOk,travelError=pcall(function()
   dofile("/vBot/travel_system.lua")
