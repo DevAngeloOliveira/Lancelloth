@@ -143,14 +143,7 @@ end compactMainSeparator()
 
 
 
-if player:getBlessings() == 0 then
-    say("!bless")
-    schedule(2000, function() 
-        if player:getBlessings() == 0 then
-            warn("Compre sua Bless")
-        end
-    end)
-end
+-- Auto Bless is owned exclusively by the existing Scripts > Utilidades checkbox.
 
 lblInfo= UI.Label("-- [[ Target Hp%]] --")
 lblInfo:setColor("yellow")
