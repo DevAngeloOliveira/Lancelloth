@@ -85,7 +85,12 @@ do
         local deferredSources = {combo=true, combo_up=true, buff=true, friend_healer=true, anti_paralyze=true, manashield=true, ndbo_special=true}
         function API.canAttempt(spell, source)
             if not sync() then return false, "offline" end
-            local allowed, reason = registry.canAttempt(spell, now, mana())
+            local percent
+            if type(manapercent)=="function" then
+                local ok,value=pcall(manapercent)
+                if ok then percent=value end
+            end
+            local allowed, reason = registry.canAttempt(spell, now, mana(), percent)
             if not allowed then return false, reason end
             -- Arbitration is independent of sharedGap. Preview is read-only and
             -- queries the registry without a deferred source to avoid recursion.
