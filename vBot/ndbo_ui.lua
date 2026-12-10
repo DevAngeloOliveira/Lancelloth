@@ -32,6 +32,30 @@ local function copy(t)
   for k,v in pairs(t) do out[k]=type(v)=="table" and copy(v) or v end
   return out
 end
+local function specialSeconds(index,k)
+  return index==3 and k=="cooldownMs"
+end
+local function displayValue(index,k,v)
+  if specialSeconds(index,k) then
+    return (string.format("%.3f",v/1000):gsub("0+$",""):gsub("[.,]$",""))
+  end
+  return tostring(v)
+end
+local function parseValue(index,k,v)
+  if not specialSeconds(index,k) then return tonumber(v) end
+  if type(v)=="string" then
+    v=v:match("^%s*(.-)%s*$"):gsub(",",".")
+    if not v:match("^%d+%.?%d*$") and not v:match("^%.%d+$") then return nil end
+    local decimals=v:match("%.(%d*)$")
+    if decimals and #decimals>3 then return nil end
+  elseif type(v)~="number" then return nil end
+  local n=tonumber(v)
+  if not n or n~=n or n<0.15 or n>3600 then return nil end
+  local ms=n*1000
+  local rounded=math.floor(ms+0.5)
+  if math.abs(ms-rounded)>0.000001 then return nil end
+  return rounded
+end
 function M.applySection(current,index,values,validate)
   local section=sections[index]
   if not section or type(values)~="table" then return nil,"secao invalida" end
@@ -39,7 +63,7 @@ function M.applySection(current,index,values,validate)
   local target=section[2] and draft[section[2]] or draft
   for _,k in ipairs(section[3]) do
     local v=values[k]
-    if type(target[k])=="number" then v=tonumber(v) end
+    if type(target[k])=="number" then v=parseValue(index,k,v) end
     if type(v)~=type(target[k]) then return nil,"campo invalido: "..k end
     target[k]=v
   end
@@ -77,8 +101,8 @@ function M.create(getConfig,validate,commit,options)
         row.value:setChecked(v)
       else
         row=g_ui.createWidget("LbNdboTextRow",window.fields)
-        row.caption:setText(labels[k] or k)
-        row.value:setText(tostring(v))
+        row.caption:setText(specialSeconds(pages[page],k) and "Cooldown (s)" or labels[k] or k)
+        row.value:setText(displayValue(pages[page],k,v))
       end
       fields[k]={widget=row.value,kind=type(v)}
     end
@@ -97,7 +121,7 @@ function M.create(getConfig,validate,commit,options)
     local section=sections[pages[page]]
     local data=section[2] and baseline[section[2]] or baseline
     for k,v in pairs(values()) do
-      if type(data[k])=="number" then v=tonumber(v) end
+      if type(data[k])=="number" then v=parseValue(pages[page],k,v) end
       if data[k]~=v then return true end
     end
     return false
