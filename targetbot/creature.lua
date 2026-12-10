@@ -21,7 +21,7 @@ local function normalizedName(name)
 end
 
 function TargetBot.Creature.isIgnored(name)
-  local raw = storage.creatureList
+  local raw = storage and storage.creatureList
   if type(raw) ~= "string" then raw = "" end
   if raw ~= ignoreSource then
     ignored = {}
@@ -34,6 +34,7 @@ function TargetBot.Creature.isIgnored(name)
   return ignored[normalizedName(name)] == true
 end
 
+if UI and type(UI.Button) == "function" and type(UI.MultilineEditorWindow) == "function" then
 UI.Button("Creature List", function()
   local raw = storage.creatureList
   if raw ~= nil and type(raw) ~= "string" then
@@ -53,6 +54,7 @@ UI.Button("Creature List", function()
     TargetBot.Creature.resetConfigsCache()
   end)
 end)
+end
 
 -- Treat names as comma-separated glob patterns, not raw regex. Existing
 -- explicit regex fields remain compatible; edits regenerate from the name.

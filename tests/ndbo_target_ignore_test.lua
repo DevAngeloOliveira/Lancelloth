@@ -47,4 +47,7 @@ saveText(""); eq(storage.creatureList,""); eq(C.isIgnored("*"),false)
 local invalid={invalid=true}; storage.creatureList=invalid
 button(); eq(warnings,3); eq(storage.creatureList,invalid); eq(C.getConfigs(wolf)[1],rule)
 eq(rule.priority,5); eq(rule.danger,2)
+UI=nil
+dofile("targetbot/creature.lua")
+eq(TargetBot.Creature.buildRegex("Rat*"),"^rat.*$")
 print("PASS ndbo_target_ignore: "..checks.." assertions")

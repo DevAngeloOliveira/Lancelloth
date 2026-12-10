@@ -115,6 +115,9 @@ end
 TargetBot.Creature.walk = function(creature, config, targets)
   local cpos = creature:getPosition()
   local pos = player:getPosition()
+  if not cpos or not pos or cpos.z ~= pos.z then return end
+  local hp = creature:getHealthPercent()
+  local killUnder = tonumber(storage.extras.killUnder) or 30
   
   local isTrapped = true
   local pos = player:getPosition()
@@ -148,7 +151,7 @@ TargetBot.Creature.walk = function(creature, config, targets)
   if config.closeLure and config.closeLureAmount <= getMonsters(1) then
     return TargetBot.allowCaveBot(150)
   end
-  if TargetBot.canLure() and (config.lure or config.lureCavebot or config.dynamicLure) and not (creature:getHealthPercent() < (storage.extras.killUnder or 30)) and not isTrapped then
+  if TargetBot.canLure() and (config.lure or config.lureCavebot or config.dynamicLure) and not (hp < killUnder) and not isTrapped then
     if targetBotLure then
       anchorPosition = nil
       return TargetBot.allowCaveBot(150)
@@ -168,10 +171,12 @@ TargetBot.Creature.walk = function(creature, config, targets)
   end
 
   local currentDistance = findPath(pos, cpos, 10, {ignoreCreatures=true, ignoreNonPathable=true, ignoreCost=true})
-  if (not config.chase or #currentDistance == 1) and not config.avoidAttacks and not config.keepDistance and config.rePosition and (creature:getHealthPercent() >= storage.extras.killUnder) then
+  if type(currentDistance) ~= "table" then return end
+  if (not config.chase or #currentDistance == 1) and not config.avoidAttacks and not config.keepDistance and config.rePosition and (hp >= killUnder) then
     return rePosition(config.rePositionAmount or 6)
   end
-  if ((storage.extras.killUnder > 1 and (creature:getHealthPercent() < storage.extras.killUnder)) or config.chase) and not config.keepDistance then
+  -- NDBO finish: chase low-HP targets even when keepDistance is configured.
+  if (config.chase and (hp < killUnder or not config.keepDistance)) or (killUnder > 1 and hp < killUnder and not config.keepDistance) then
     if #currentDistance > 1 then
       return TargetBot.walkTo(cpos, 10, {ignoreNonPathable=true, precision=1})
     end
