@@ -16,3 +16,13 @@
 - LuaTeX 1.18.0 (texlua), execução isolada a partir da raiz de diretório contendo os dois arquivos publicados, com relógio injetado. Comando: texlua tests/runtime_core_test.lua.
 - Resultado: PASS: 45 runtime core assertions; saída zero. Blobs Git verificados: runtime ad1835c9dcb41949cb8425f9ec1623964cd73b3d, teste 54488a04992694082905681003a3b7518711ab5b.
 - Não é suíte integral, benchmark, LuaJIT real ou homologação OTClient. Nenhum callback nativo foi registrado, nenhum loader foi alterado. Ainda não há bridge, geração de sessão, capability registry ou percentis reais. O aging reduz starvation em cenário testado, não garante deadlines sob carga arbitrária.
+
+## Incremento bridge opt-in
+- CORE-LIFE-01/CORE-SESSION-01: runtime_bridge.lua, tests/runtime_bridge_test.lua — ciclo start/stop idempotente, descarte de tarefas em troca de sessão/clock, callbacks inertes quando parado; cliente real pendente.
+- CORE-CAP-01/CORE-EVT-01: presença de APIs, registro protegido e eventos HP/mana/posição; integração de engines pendente.
+- CORE-TICK-01: driver anônimo de 50 ms somente por opt-in. Nenhum executor legado migrado.
+- CORE-TICK-02: contadores e métricas agregadas disponíveis, percentis e baseline real pendentes.
+- CONST-UI-01/CONST-COMP-01: sem mudanças OTUI/storage/hotkeys ou executores existentes; cavebot.lua recebeu apenas inicialização opcional protegida.
+- ROLL-01: não chamar start; stop torna bridge inerte; revert seletivo deste commit elimina a instalação.
+- Verificação local: texlua tests/runtime_core_test.lua (45 assertions) e texlua tests/runtime_bridge_test.lua (46 assertions). Blobs locais: core ad1835c9dcb41949cb8425f9ec1623964cd73b3d, teste core 54488a04992694082905681003a3b7518711ab5b, bridge d79969105ef914b805bfb7502704a0eca2d1ef4b, teste bridge c613f9f09491e5c05a7d5fba10d37a5325631b36. Verificar correspondência remota antes de atribuir resultados ao commit.
+- Limites: sem checkout completo (DNS), sem LuaJIT/OTClient, nenhuma ação nativa testada. Testes com relógio e fronteiras de cliente injetados. Callback registrado não comprova entrega real. Sem garantia de performance.
