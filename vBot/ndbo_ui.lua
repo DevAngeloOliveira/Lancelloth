@@ -13,7 +13,7 @@ local sections={
   {"Pocao de EXP","exp",{"enabled","item","minutes"}},
   {"Follow","follow",{"enabled","name","attackTarget","distance","cooldownMs"}},
   {"Escadas","stairs",{"enabled","ids","hotkey","range","useItem","followFloors"}},
-  {"Travessia especial","crossing",{"enabled","ids","item","spell","up","down"}},
+  {"Travessia especial","crossing",{"enabled","ids","item","spell","up","down","doorIds"}},
   {"Desvio de boss","dodge",{"enabled","effect","cooldownMs"}},
   {"Party","party",{"enabled","leader","members","share","cooldownMs"}},
   {"Travel","travel",{"npc","destination","delayMs","learn"}},
@@ -26,7 +26,7 @@ local labels={enabled="Ativar",schedulerMs="Tick (ms)",big="Big Regen",resurrect
   distance="Distancia",ids="IDs (virgula)",hotkey="Tecla",useItem="Usar escada",
   followFloors="Seguir entre pisos",effect="ID do efeito",leader="Lider",members="Membros (virgula)",
   share="Shared EXP",npc="NPC",destination="Destino",delayMs="Dialogo (ms)",learn="Aprender destinos",
-  hud="Exibir indicador",auto="Sense automatico",up="Magia subir",down="Magia descer"}
+  hud="Exibir indicador",auto="Sense automatico",up="Magia subir",down="Magia descer",doorIds="IDs de portas"}
 local function copy(t)
   local out={}
   for k,v in pairs(t) do out[k]=type(v)=="table" and copy(v) or v end

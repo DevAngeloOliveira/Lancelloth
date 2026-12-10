@@ -626,7 +626,24 @@ local function lbFollowDispatch(owner,fn,...)
   end
   return fn(...)
 end
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/follow_client.lua")
+    assert(Lancelloth.followClient.install(settings,function() return storage[followName].player end,lbFollowDispatch),"Follow unavailable")
+  end)
+  if not ok then warn("Follow fallback: "..tostring(err)) end
+end
+-- Optional selected-target pursuit, independent of the named Follow controls.
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/attack_follow_client.lua")
+    assert(Lancelloth.attackFollowClient.install(settings),"Attack Follow unavailable")
+    addCheckBox("attackFollowTotal","Attack Follow Total",false,leftPanel,"Segue o alvo atacado. Desligue Follow, Follow Ataque, CaveBot e TargetBot. Nao reinicia ataques cancelados.")
+  end)
+  if not ok then warn("Attack Follow: "..tostring(err)) end
+end
 local followChange = macro(200, function()
+if Lancelloth.NamedFollow then return end
 if settings.followz then
 local followw= storage[followName].player 
     if g_game.isFollowing() then
@@ -641,6 +658,7 @@ local followw= storage[followName].player
 end)
 
 local followMacro = macro(20, function()
+if Lancelloth.NamedFollow then return end
 if settings.followr then
     local target = getCreatureByName(storage[followName].player)
     if target then
@@ -661,7 +679,7 @@ if settings.followr then
 end)
 
 onPlayerPositionChange(function(newPos, oldPos)
-  if followChange:isOff() then return end
+  if followChange:isOff() or (Lancelloth.NamedFollow and not settings.followz) then return end
   if (g_game.isFollowing()) then
     tfollow = g_game.getFollowingCreature()
 

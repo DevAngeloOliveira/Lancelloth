@@ -19,7 +19,7 @@ function M.defaults()
     dodge={enabled=false, effect=2132, cooldownMs=1000},
     party={enabled=false, leader="", members="", share=false, cooldownMs=2000},
     sense={enabled=false, name="", spell="sense", cooldownMs=1500, hud=false, auto=false},
-    crossing={enabled=false, ids="1948,595,1067,1080,386", item=1111, spell="skip", up="jump up", down="jump down"}, schedulerMs=150
+    crossing={enabled=false, ids="1948,595,1067,1080,386", doorIds="", item=1111, spell="skip", up="jump up", down="jump down"}, schedulerMs=150
   }
 end
 local function clean(s) return s:match("^%s*(.-)%s*$") end
@@ -46,7 +46,7 @@ local function check(input, shape)
       if not b or not integer(v,b[1],b[2]) then return nil,"numero invalido: "..k end
       out[k]=v
     elseif type(v)=="string" then
-      if #v>((k=="ids" or k=="members") and 1000 or 160) or v:find("%c") then return nil,"texto invalido: "..k end
+      if #v>((k=="ids" or k=="members" or k=="doorIds") and 1000 or 160) or v:find("%c") then return nil,"texto invalido: "..k end
       out[k]=clean(v)
     else out[k]=v end
   end
@@ -101,6 +101,7 @@ function M.install()
   local lastTick=0
   local stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
   local crossingSet=nav.ids(cfg.crossing.ids)
+  local doorSet=nav.ids(cfg.crossing.doorIds)
   local faulted=false
   local step=1
   local function reset()
@@ -175,7 +176,7 @@ function M.install()
     if not tile then return nil end
     for _,it in ipairs(tile:getItems()) do if crossingSet[it:getId()] then return it end end
   end
-  local function stairStep(p)
+  local function legacyStairStep(p)
     local it=allowedStair(p) or crossingItem(p)
     local d=nav.distance(player:getPosition(),p)
     if not d then return false end
@@ -202,6 +203,120 @@ function M.install()
     if d<=1 and cfg.stairs.useItem then return movementDispatch("ndbo_stairs",use,it)~=false end
     if d==0 then return false end
     return movementDispatch("ndbo_stairs",autoWalk,p,12,{precision=0,ignoreNonPathable=true})==true
+  end
+  local crossingPolicy
+  local policyOk,policyError=pcall(function()
+    dofile("/vBot/crossing_policy.lua")
+    crossingPolicy=assert(Lancelloth.crossingPolicy)
+  end)
+  if not policyOk then warn("Crossing policy fallback: "..tostring(policyError)) end
+  local obstacles
+  local obstacleOk,obstacleError=pcall(function()
+    dofile("/vBot/navigation_obstacles.lua")
+    obstacles=assert(Lancelloth.navigationObstacles)
+  end)
+  if not obstacleOk then warn("Navigation obstacles: "..tostring(obstacleError)) end
+  local function resolveCrossing(p,toZ)
+    if not obstacles or not toZ or toZ==p.z or not cfg.crossing.enabled then return p end
+    local q,reason=obstacles.adjacent(p,function(candidate)
+      return allowedStair(candidate)~=nil or crossingItem(candidate)~=nil
+    end)
+    if reason=="ambiguous" then return nil,reason end
+    return q or p
+  end
+  local function planCrossing(p,toZ)
+    local tile=p and g_map.getTile(p)
+    if not tile then return nil end
+    local stair,special
+    for _,it in ipairs(tile:getItems() or {}) do
+      local id=it:getId()
+      if not stair and stairsSet[id] then stair=it end
+      if not special and cfg.crossing.enabled and crossingSet[id] then special=it end
+    end
+    local r=cfg.crossing
+    local action,arg=crossingPolicy.plan({
+      player=player:getPosition(),dest=p,loaded=true,stair=stair and stair:getId(),
+      special=special and special:getId(),toZ=toZ,crossing=r,useItem=cfg.stairs.useItem,
+      hasItem=toZ~=nil and special~=nil and r.item>=100 and findItem(r.item)~=nil
+    })
+    return action,arg,stair,special
+  end
+  local function executeCrossing(owner,p,action,arg,stair,special)
+    if action=="use_special" then return movementDispatch(owner,use,special)~=false end
+    if action=="use_stair" then return movementDispatch(owner,use,stair)~=false end
+    if action=="skip" or action=="jump" then return movementDispatch(owner,cast,arg,"ndbo_crossing") end
+    if action=="use_with" then
+      local gate=Lancelloth.InventoryGate
+      if gate and gate.dispatch then return movementDispatch(owner,gate.dispatch,"ndbo","crossing",1000,useWith,arg,special)==true end
+      return false
+    end
+    if action=="walk_strict" or action=="walk_stair" then
+      return movementDispatch(owner,autoWalk,p,12,{precision=0,ignoreNonPathable=action=="walk_stair"})==true
+    end
+    return false
+  end
+  local function stairStep(p)
+    if not crossingPolicy then return legacyStairStep(p) end
+    local toZ=transition and transition.toZ
+    local dest=resolveCrossing(p,toZ)
+    if not dest then return false end
+    local action,arg,stair,special=planCrossing(dest,toZ)
+    return executeCrossing("ndbo_stairs",dest,action,arg,stair,special)
+  end
+  local crossingService={}
+  function crossingService.tryAttack(p,target,dest,toZ)
+    if not crossingPolicy or faulted or not cfg.enabled or not cfg.stairs.enabled or not cfg.stairs.followFloors or not cfg.crossing.enabled then return false end
+    local service=Lancelloth.AttackFollow
+    local movement=Lancelloth.Movement
+    if not service or not service.active() or not movement or not movement.isEnabled() or not sync() or not movementFree() then return false end
+    if player~=p or g_game.getAttackingCreature()~=target or isInPz() then return false end
+    local pp,tp=p:getPosition(),target:getPosition()
+    local d=nav.distance(pp,dest)
+    if not tp or tp.z~=toZ or not d or d>cfg.stairs.range then return false end
+    local resolved=resolveCrossing(dest,toZ)
+    if not resolved then return true end -- ambiguous; do not fall through to a guessed path
+    local range=nav.distance(pp,resolved)
+    if not range or range>cfg.stairs.range then return false end
+    dest=resolved
+    local action,arg,stair,special=planCrossing(dest,toZ)
+    if not action then return false end
+    if available("attack_crossing") then
+      wait("attack_crossing",500)
+      executeCrossing("attack_follow_total",dest,action,arg,stair,special)
+    end
+    return true -- handled, not a confirmed transition
+  end
+  function crossingService.tryDoor(p,target,dest)
+    if not obstacles or faulted or not cfg.enabled or not cfg.crossing.enabled or cfg.crossing.doorIds=="" then return false end
+    local service,movement=Lancelloth.AttackFollow,Lancelloth.Movement
+    if not service or not service.active() or not movement or not movement.isEnabled() or not sync() or not movementFree() then return false end
+    if player~=p or g_game.getAttackingCreature()~=target or isInPz() then return false end
+    local pp,tp=p:getPosition(),target:getPosition()
+    local d=nav.distance(pp,dest)
+    if not d or d>cfg.stairs.range or not tp or tp.z~=pp.z then return false end
+    local tile=g_map.getTile(dest)
+    if not tile then return false end
+    local door
+    for _,it in ipairs(tile:getItems() or {}) do
+      if doorSet[it:getId()] then
+        if door then return false end
+        door=it
+      end
+    end
+    local action=obstacles.doorAction(pp,dest,tile:isPathable(),tile:isWalkable(true),door~=nil)
+    if not action then return false end
+    if not available("attack_door") then return true end
+    wait("attack_door",500)
+    -- Prefer a valid ordinary path; never open a door just because it was observed.
+    local path=findPath(pp,tp,20,{precision=1,ignoreNonPathable=false,ignoreCreatures=false})
+    if path and #path>0 then
+      movementDispatch("attack_follow_total",autoWalk,path)
+    elseif action=="use" then
+      movementDispatch("attack_follow_total",use,door)
+    else
+      movementDispatch("attack_follow_total",autoWalk,dest,12,{precision=1,ignoreNonPathable=false})
+    end
+    return true
   end
   local function dodgeStep()
     local r=cfg.dodge
@@ -322,7 +437,10 @@ function M.install()
     local t=g_game.getAttackingCreature()
     if sensePending and now>sensePending.expires then sensePending=nil end
     local tracked
-    if cfg.follow.enabled then
+    local attackFollow=Lancelloth.AttackFollow
+    local attackOwns=attackFollow and attackFollow.active()
+    if attackOwns then transition=nil;trackedId=nil end
+    if cfg.follow.enabled and not attackOwns then
       if cfg.follow.attackTarget then tracked=t elseif cfg.follow.name~="" then tracked=getCreatureByName(cfg.follow.name) end
     end
     if tracked then trackedId=tracked:getId() elseif not transition then trackedId=nil end
@@ -363,7 +481,7 @@ function M.install()
     end
     if cfg.sense.auto and cfg.sense.enabled and not sensePending and senseCast(t) then return end
     r=cfg.follow
-    if r.enabled and movementFree() and available("follow") then
+    if r.enabled and not attackOwns and movementFree() and available("follow") then
       local target=r.attackTarget and t or (r.name~="" and getCreatureByName(r.name) or nil)
       if target and target~=player then
         local p,q=player:getPosition(),target:getPosition()
@@ -375,6 +493,8 @@ function M.install()
     end
   end
   onCreaturePositionChange(function(creature,newPos,oldPos)
+    local attackFollow=Lancelloth.AttackFollow
+    if attackFollow and attackFollow.active() then return end
     if not cfg.enabled or faulted or not cfg.follow.enabled or not cfg.stairs.enabled or not cfg.stairs.followFloors or not trackedId then return end
     if not sync() or not trackedId or creature:getId()~=trackedId or not newPos or not oldPos or newPos.z==oldPos.z then return end
     if oldPos.z==player:getPosition().z and (allowedStair(oldPos) or crossingItem(oldPos) or (cfg.crossing.enabled and math.abs(newPos.z-oldPos.z)==1)) then transition={pos={x=oldPos.x,y=oldPos.y,z=oldPos.z},toZ=newPos.z,expires=now+5000} end
@@ -425,6 +545,7 @@ function M.install()
     cfg=nextCfg;storage[key]=nextCfg;reset();faulted=false;readyAt=now+5000
     stairsSet,partySet=nav.ids(cfg.stairs.ids),nav.names(cfg.party.members)
     crossingSet=nav.ids(cfg.crossing.ids)
+    doorSet=nav.ids(cfg.crossing.doorIds)
   end
   setDefaultTab("Tools")
   if uiModule then
@@ -485,6 +606,7 @@ function M.install()
       for _,k in ipairs(keys) do buttons[k]:setChecked(v[k]) end
     end)
   end)
+  if crossingPolicy then Lancelloth.Crossing=crossingService end
   return true
 end
 Lancelloth=Lancelloth or {}
