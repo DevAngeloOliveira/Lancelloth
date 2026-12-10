@@ -47,3 +47,12 @@ local ndboOk, ndboError = pcall(function()
 end)
 if not ndboOk then warn("Lancelloth NDBO: " .. tostring(ndboError)) end
 setDefaultTab("Main")
+
+-- Native control center: additive, lazy-loaded UI; legacy windows remain available.
+local centerOk,centerErr=pcall(function()
+  dofile("/vBot/control_center.lua")
+  assert(Lancelloth and Lancelloth.controlCenter,"Control Center unavailable")
+  Lancelloth.controlCenter.install()
+end)
+if not centerOk then warn("Lancelloth Control Center: "..tostring(centerErr)) end
+setDefaultTab("Main")
