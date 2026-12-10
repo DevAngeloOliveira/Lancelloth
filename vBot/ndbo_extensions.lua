@@ -294,7 +294,8 @@ function M.install()
     local recovery=Lancelloth.Recovery
     local r=cfg.regen
     if pending and now>pending.expires then pending=nil end
-    if r.enabled and recovery and recovery.isEnabled and not recovery.isEnabled("healbot")
+    if r.enabled and recovery and not (recovery.regenOwned and recovery.regenOwned())
+        and recovery.isEnabled and not recovery.isEnabled("healbot")
         and not recoveryPending() and not pending and hppercent()<=r.hp and available("regen") then
       local spell,ms=M.regenSpell(r,step)
       wait("regen",300)
@@ -410,11 +411,14 @@ function M.install()
   end
   setDefaultTab("Tools")
   if uiModule then
-    local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig)
+    local ok,open=pcall(uiModule.create,function() return M.validate(cfg) end,M.validate,commitConfig,{exclude=function(i)
+      local R=Lancelloth.Recovery
+      return i==2 and R and R.regenOwned and R.regenOwned()
+    end})
     if ok and type(open)=="function" then UI.Button("NDBO | Painel",open) else warn("NDBO: painel indisponivel; use JSON") end
   end
   UI.Button("NDBO | Configurar JSON",function()
-    UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. IDs e magias dependem do servidor."},function(text)
+    UI.MultilineEditorWindow(json.encode(cfg,2),{title="Lancelloth | NDBO",description="enabled global + por recurso. Regen Duplo integrado: configure em HP > Curas quando disponivel."},function(text)
       local ok,value=pcall(json.decode,text)
       if not ok then warn("Lancelloth NDBO: JSON invalido; original preservado");return end
       local nextCfg,why=M.validate(value)

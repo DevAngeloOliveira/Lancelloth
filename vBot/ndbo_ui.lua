@@ -45,18 +45,28 @@ function M.applySection(current,index,values,validate)
   end
   return validate(draft)
 end
-function M.create(getConfig,validate,commit)
+function M.create(getConfig,validate,commit,options)
+  options=options or {}
+  local pages={}
+  local function refreshPages()
+    pages={}
+    for i=1,#sections do
+      if (not options.only or options.only==i) and (not options.exclude or not options.exclude(i)) then pages[#pages+1]=i end
+    end
+  end
+  refreshPages()
   local window=g_ui.createWidget("LbNdboConfigWindow",g_ui.getRootWidget())
   if not window then return nil end
   window:hide()
+  if options.title then window:setText(options.title) end
   local page,fields=1,{}
   local baseline
   local function render()
     baseline=getConfig()
-    local section=sections[page]
+    local section=sections[pages[page]]
     local data=section[2] and baseline[section[2]] or baseline
     window.fields:destroyChildren();fields={}
-    window.heading:setText(section[1].." ("..page.."/"..#sections..")")
+    window.heading:setText(section[1].." ("..page.."/"..#pages..")")
     window.status:setText("Altere os campos e clique em Salvar.")
     for _,k in ipairs(section[3]) do
       local v=data[k]
@@ -73,7 +83,7 @@ function M.create(getConfig,validate,commit)
       fields[k]={widget=row.value,kind=type(v)}
     end
     window.previous:setEnabled(page>1)
-    window.next:setEnabled(page<#sections)
+    window.next:setEnabled(page<#pages)
   end
   local function values()
     local out={}
@@ -84,7 +94,8 @@ function M.create(getConfig,validate,commit)
     return out
   end
   local function dirty()
-    local data=sections[page][2] and baseline[sections[page][2]] or baseline
+    local section=sections[pages[page]]
+    local data=section[2] and baseline[section[2]] or baseline
     for k,v in pairs(values()) do
       if type(data[k])=="number" then v=tonumber(v) end
       if data[k]~=v then return true end
@@ -93,18 +104,18 @@ function M.create(getConfig,validate,commit)
   end
   local function go(delta)
     if dirty() then window.status:setText("Salve ou descarte as alteracoes antes de trocar.");return end
-    page=math.max(1,math.min(#sections,page+delta));render()
+    page=math.max(1,math.min(#pages,page+delta));render()
   end
   window.previous.onClick=function() go(-1) end
   window.next.onClick=function() go(1) end
   window.discard.onClick=render
   window.save.onClick=function()
-    local result,err=M.applySection(getConfig(),page,values(),validate)
+    local result,err=M.applySection(getConfig(),pages[page],values(),validate)
     if not result then window.status:setText(tostring(err));return end
     commit(result);render();window.status:setText("Configuracao salva.")
   end
   window.close.onClick=function() window:hide() end
-  return function() render();window:show();window:raise();window:focus() end
+  return function() refreshPages();page=math.max(1,math.min(page,#pages));render();window:show();window:raise();window:focus() end
 end
 function M.createHud()
   local interface=modules and modules.game_interface

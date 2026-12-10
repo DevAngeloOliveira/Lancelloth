@@ -1863,9 +1863,11 @@ curars2(hpPanel)
 
 -- Recovery and Fuga share one executor per resource. Preserve the original
 -- 100/500ms evaluation cadence; one attempted action per resource per tick.
+local lbRegen, lbRegenSession
 local function lbRunRecovery(kind, preview)
   if not player or (g_game.isOnline and not g_game.isOnline()) then
     lbRecoveryAttempts:reset()
+    if lbRegen then lbRegen.reset();lbRegenSession=nil end
     return
   end
   local session = tostring(player:getName())
@@ -1874,6 +1876,7 @@ local function lbRunRecovery(kind, preview)
     if ok and type(world) == "string" then session = #world .. ":" .. world .. session end
   end
   if not lbRecoveryAttempts:sync(session, now) then return end
+  if lbRegen then lbRegenSession=session;lbRegen.sync(session,player,now) end
   local spell = kind == "spell"
   local state
   local listKey = spell and "spellTable" or "itemTable"
@@ -1900,15 +1903,39 @@ local function lbRunRecovery(kind, preview)
           else
             useWith(selected.item, player)
           end
-          return
+          return true -- attempt, not server confirmation
         end
       end
     end
   end
+  -- Preserve the previous adapter policy: Fuga wins; Regen Duplo is a fallback
+  -- only while conventional Cura is off. Both use the same dispatch gate.
+  local R=Lancelloth and Lancelloth.Recovery
+  local S=Lancelloth and Lancelloth.Spells
+  if spell and lbRegen and R and not R.isEnabled('healbot') and S then
+    local hpValue=hppercent()
+    local formula=lbRegen.select(hpValue,now)
+    if formula and S.canAttempt(formula) then
+      if preview then return true end
+      return lbRegen.attempt(hpValue,now,function(value) return S.tryCast(value,'ndbo_regen') end)
+    end
+  end
 end
 
-macro(100, function() lbRunRecovery("spell") end)
-macro(500, function() lbRunRecovery("item") end)
+local lbRecoveryDispatch
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/recovery_dispatch.lua")
+    lbRecoveryDispatch=assert(Lancelloth.recoveryDispatch).new(lbRunRecovery,function() return now end,
+      function(kind,reason) warn("Recovery "..kind..": "..tostring(reason)) end)
+  end)
+  if not ok then warn("Recovery event gate unavailable: "..tostring(err)) end
+end
+local function lbRecoveryFallback(kind)
+  if lbRecoveryDispatch then lbRecoveryDispatch.legacy(kind) else lbRunRecovery(kind) end
+end
+macro(100, function() lbRecoveryFallback("spell") end)
+macro(500, function() lbRecoveryFallback("item") end)
 
 Lancelloth = Lancelloth or {}
 Lancelloth.Recovery = {
@@ -2007,6 +2034,98 @@ Lancelloth.Recovery = {
     }
   end,
 }
+
+-- Dual regen now belongs to Curas. Retain legacy data for rollback.
+do
+  local ok,err=pcall(function()
+    dofile("/vBot/recovery_regen.lua")
+    if not Lancelloth.ndboUI then dofile("/vBot/ndbo_ui.lua") end
+    local M=assert(Lancelloth.recoveryRegen)
+    local UIConfig=assert(Lancelloth.ndboUI)
+    local key="lancellothRecoveryRegenV1"
+    local config,why
+    if storage[key]~=nil then config,why=M.validate(storage[key])
+    else config,why=M.fromLegacy(storage.lancellothNdboExtensionsV1) end
+    assert(config,why)
+    local controller=M.new(config)
+    local open=UIConfig.create(function() return {regen=controller.config()} end,
+      function(v)
+        local c,reason=M.validate(v.regen)
+        if not c then return nil,reason end
+        return {regen=c}
+      end,
+      function(v)
+        assert(controller.configure(v.regen))
+        storage[key]=controller.config()
+      end,{only=2,title="Regen Duplo | Curas"})
+    assert(type(open)=="function","regen editor unavailable")
+    onTalk(function(name,level,mode,text)
+      if lbRegen and lbRegenSession and player and g_game.isOnline() and name==player:getName()
+          and lbRegen.sync(lbRegenSession,player,now) then lbRegen.echo(text,now) end
+    end)
+    local button=UI.Button("Regen Duplo",open,hpPanel)
+    assert(button,"regen button unavailable")
+    button:setTooltip("Cura alternativa: Big, Big, Resurrection. Pausa enquanto Cura convencional estiver ativa.")
+    if storage[key]==nil and storage.lancellothNdboExtensionsV1~=nil then storage[key]=controller.config() end
+    lbRegen=controller
+    Lancelloth.Recovery.regenOwned=function() return true end
+    Lancelloth.Recovery.regenConfig=controller.config
+  end)
+  if not ok then warn("Regen Duplo: "..tostring(err).."; adaptador anterior preservado") end
+end
+
+-- HP/mana events only mark work; the shared scheduler evaluates fresh state.
+-- Legacy periodic macros remain the fallback and share the same dispatch gate.
+do
+  local R=Lancelloth.Recovery
+  local rt=Lancelloth.Runtime
+  local owner="recovery.events"
+  local enabled=false
+  local function detach()
+    enabled=false
+    if rt then rt.offOwner(owner);rt.unregister(owner) end
+  end
+  local function attachTask()
+    if not enabled then return false end
+    local status=rt.status()
+    if not status.session then return true end
+    if status.tasks[owner] then return true end
+    return rt.register(owner,{interval=50,priority=100,handler=function()
+      if enabled then lbRecoveryDispatch.pulse() end
+    end})
+  end
+  function R.setEventDriven(value)
+    if value~=true then detach();return true end
+    if enabled then return true end
+    if not lbRecoveryDispatch or not rt then return false,"runtime unavailable" end
+    local caps=rt.capabilities()
+    if not caps.health and not caps.mana then return false,"resource events unavailable" end
+    enabled=true
+    local ok,why=pcall(function()
+      assert(rt.on("session:changed",owner,function(event)
+        if enabled and event.session then attachTask() end
+      end,100))
+      assert(rt.on("player:health",owner,function() if enabled then lbRecoveryDispatch.notify() end end,100))
+      assert(rt.on("player:mana",owner,function() if enabled then lbRecoveryDispatch.notify() end end,100))
+      local started,reason=rt.start()
+      assert(started,reason)
+      local hooks=rt.status().hooks
+      assert(hooks.health or hooks.mana,"resource callbacks unavailable")
+      assert(attachTask(),"recovery scheduler registration failed")
+    end)
+    if not ok then detach();return false,tostring(why) end
+    return true
+  end
+  function R.eventStatus()
+    local status=rt and rt.status() or {}
+    return {enabled=enabled,active=enabled and status.active==true,
+      task=enabled and status.tasks and status.tasks[owner] or nil,
+      metrics=lbRecoveryDispatch and lbRecoveryDispatch.status() or {}}
+  end
+  -- No new UI or persisted toggle; existing Cura/Potion/Fuga switches are authoritative.
+  local ok,started,reason=pcall(R.setEventDriven,true)
+  if not ok or not started then warn("Recovery event fallback: "..tostring(ok and reason or started)) end
+end
 
 -- Read-only context for Combo Lab. No runtime gating or reserve policy.
 function Lancelloth.Recovery.resourceContext()

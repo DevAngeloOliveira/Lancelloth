@@ -12,4 +12,4 @@ Cada fase tem testes, documentação, verificação de equivalência, validaçã
 - 08 — Persistência: StorageFacade, isolamento, schemas, migrações.
 - 09 — Homologação integral: LuaJIT, cliente real, perfis, reconnect, carga, regressão visual.
 
-Gate atual: somente documentação e primitivas puras; nenhuma ativação automática, sem alteração de UI/loader. Para avançar à bridge, verificar testes no checkout e APIs de lifecycle do cliente. Não prometer 75 ms nem CPU sem profiling.
+Gate atual: instalação passiva da bridge homologada qualitativamente pelo usuário; piloto Recovery com eventos e fallback compartilhado em homologação. Preservar UI e regras; confirmar callbacks e ações em cliente real antes de avançar. Não prometer 75 ms nem CPU sem profiling.
