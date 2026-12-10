@@ -1109,7 +1109,7 @@ if rootWidget then
       child:destroy()
     end
     if storage[combozPanelName].spellzTablez and #storage[combozPanelName].spellzTablez > 0 then
-      for _, entry in pairs(storage[combozPanelName].spellzTablez) do
+      for _, entry in ipairs(storage[combozPanelName].spellzTablez) do
         local label = g_ui.createWidget("spellzEntryz", combozWindow.spellzsz.spellzListz)
         label.onDoubleClick = function(widget)
           if cbEditando == entry then return cbCancelar() end
@@ -1130,7 +1130,7 @@ if rootWidget then
           if cbEditando == entry then cbCancelar() end
           table.removevalue(storage[combozPanelName].spellzTablez, entry)
                     label:destroy()
-          reindexTable(storage[combozPanelName].spellzTablez)
+          for i, e in ipairs(storage[combozPanelName].spellzTablez) do e.index = i end
         end
         label:setText(entry.originz .. entry.valuez .. ":" .. " " .. entry.spellz)
         label:setColoredText({entry.originz, "red", " : ", "black", " ", "black", entry.spellz, "#00FFFF"})
@@ -1158,13 +1158,12 @@ do
 end
 
 local comboRuntime = {
-  canCast = function(spell)
-    if Lancelloth and Lancelloth.Spells and not Lancelloth.Spells.canAttempt(spell, "combo") then
-      return false
+  canCast = function(spell, source)
+    if Lancelloth and Lancelloth.Spells then
+      local allowed, reason = Lancelloth.Spells.canAttempt(spell, source)
+      if not allowed then return false, reason end
     end
-    if canCast then
-      return canCast(spell)
-    end
+    if canCast and not canCast(spell) then return false, "legacy_cast_gate" end
     return true
   end,
   isOnCooldown = function(spell)
@@ -1175,59 +1174,66 @@ local comboRuntime = {
   end,
 }
 
-
 local comboIndex = 0
 local comboDelay = 1000
 local nextComboCast = 0
 local comboUpMacro
 local distance = 2 -- distancia
-local distancia = 3
-local minAreaPlayers = 3 -- outros jogadores visiveis, sem limite adicional de SQM
+local distancia = 2 -- monstros elegiveis, em ambos os modos
+local minAreaPlayers = 3 -- outros jogadores visiveis, somente Combo UP
+local comboDecision = {}
 
--- Both modes share the attempt interval and cursor. Combo UP already includes
--- single-target spells, so it owns the rotation while both toggles are on.
-local function runCombo(allowArea)
+-- Both modes share the interval and cursor; UP owns dispatch when both are on.
+local function runCombo(isUp)
+  local source = isUp and "combo_up" or "combo"
   if not g_game.isAttacking() then
     comboIndex = 0
+    comboDecision = {source=source,time=now,status="not_attacking"}
     return
   end
   if now < nextComboCast then return end
 
   local cfg = storage[combozPanelName]
   local spells = type(cfg) == "table" and cfg.spellzTablez
-  if type(spells) ~= "table" or #spells == 0 then return end
+  if type(spells) ~= "table" or #spells == 0 then
+    comboDecision = {source=source,time=now,status="no_entries"}
+    return
+  end
 
   local state = {
     isAttacking = true,
     specAmount = 0,
     minAreaMonsters = distancia,
-    minAreaPlayers = minAreaPlayers,
+    minAreaPlayers = isUp and minAreaPlayers or nil,
     visiblePlayers = 0,
-    allowArea = allowArea,
+    allowArea = true,
     allowCombo = true,
   }
-  if allowArea then
+  local hasArea = false
+  for _,entry in ipairs(spells) do
+    if type(entry)=="table" and entry.enabled and entry.originz=="AREA" then hasArea=true;break end
+  end
+  if hasArea then
     local cache=Lancelloth and Lancelloth.Creatures
     local spectators = (cache and cache.get()) or getSpectators()
     local playerPos = player:getPosition()
     state.specAmount = comboEngine.countNearbyMonsters(spectators, playerPos, distance, getDistanceBetween)
-    state.visiblePlayers = comboEngine.countVisiblePlayers(spectators, player, playerPos)
+    if isUp then state.visiblePlayers = comboEngine.countVisiblePlayers(spectators, player, playerPos) end
   end
 
-  for offset = 1, #spells do
-    local index = ((comboIndex + offset - 1) % #spells) + 1
-    local entry = comboEngine.selectComboSpell({spells[index]}, state, comboRuntime)
-    if entry then
-      if Lancelloth and Lancelloth.Spells then
-        local sent, reason = Lancelloth.Spells.tryCast(entry.spellz, allowArea and "combo_up" or "combo")
-        if not sent and reason ~= "dispatch_failed" then return end
-      else
-        say(entry.spellz)
-      end
-      comboIndex = index
-      nextComboCast = now + comboDelay
-      return
-    end
+  local runtime = {isOnCooldown=comboRuntime.isOnCooldown,canCast=function(spell) return comboRuntime.canCast(spell,source) end}
+  local index,reasons,outcome = comboEngine.dispatchRotation(spells,comboIndex,state,runtime,function(spell)
+    if Lancelloth and Lancelloth.Spells then return Lancelloth.Spells.tryCast(spell,source) end
+    local ok,result=pcall(say,spell)
+    if not ok or result==false then return false,"dispatch_failed" end
+    return true
+  end)
+  comboDecision = {source=source,time=now,monsters=state.specAmount,players=state.visiblePlayers,
+    range=distance,minAreaMonsters=distancia,index=index,spell=index and spells[index].spellz or nil,
+    status=outcome or "no_dispatch",reasons=reasons}
+  if index then
+    comboIndex = index
+    nextComboCast = now + comboDelay
   end
 end
 
@@ -1421,6 +1427,18 @@ end -- previous single-rule editor fallback
 -- Read-only diagnostic of the existing Combo list. No spells are cast.
 Lancelloth = Lancelloth or {}
 Lancelloth.Combo = Lancelloth.Combo or {}
+-- Last local decision only; no cast is performed by this diagnostic.
+function Lancelloth.Combo.lastDecision()
+  local copy = {}
+  for k,v in pairs(comboDecision) do
+    if k ~= "reasons" then copy[k]=v end
+  end
+  copy.reasons={}
+  for i,r in ipairs(comboDecision.reasons or {}) do
+    copy.reasons[i]={index=r.index,spell=r.spell,origin=r.origin,reason=r.reason}
+  end
+  return copy
+end
 Lancelloth.Combo.plan = function(options)
   if not Lancelloth.Spells then return nil, "spell registry unavailable" end
   local cfg = storage[combozPanelName]
@@ -1606,61 +1624,29 @@ end
 
 
   combozWindow.spellzsz.MoveUp.onClick = function(widget)
-    local input = combozWindow.spellzsz.spellzListz:getFocusedChild()
+    local list = combozWindow.spellzsz.spellzListz
+    local input = list:getFocusedChild()
     if not input then return end
-    local index = combozWindow.spellzsz.spellzListz:getChildIndex(input)
-    if index < 2 then return end
-
-    local move
-    local move2
-    if storage[combozPanelName].spellzTablez and #storage[combozPanelName].spellzTablez > 0 then
-      for _, entry in pairs(storage[combozPanelName].spellzTablez) do
-        if entry.index == index -1 then
-          move = entry
-        end
-        if entry.index == index then
-          move2 = entry
-        end
-      end
-      if move and move2 then
-        move.index = index
-        move2.index = index - 1
-      end
-    end
-    table.sort(storage[combozPanelName].spellzTablez, function(a,b) return a.index < b.index end)
-
-    combozWindow.spellzsz.spellzListz:moveChildToIndex(input, index - 1)
-    combozWindow.spellzsz.spellzListz:ensureChildVisible(input)
+    local index = list:getChildIndex(input)
+    local cfg = storage[combozPanelName]
+    if not cfg or not comboEngine.moveEntry(cfg.spellzTablez, index, index - 1) then return end
+    comboIndex = 0
+    list:moveChildToIndex(input, index - 1)
+    list:ensureChildVisible(input)
   end
 
 
 
   combozWindow.spellzsz.MoveDown.onClick = function(widget)
-    local input = combozWindow.spellzsz.spellzListz:getFocusedChild()
+    local list = combozWindow.spellzsz.spellzListz
+    local input = list:getFocusedChild()
     if not input then return end
-    local index = combozWindow.spellzsz.spellzListz:getChildIndex(input)
-    if index >= combozWindow.spellzsz.spellzListz:getChildCount() then return end
-
-    local move
-    local move2
-    if storage[combozPanelName].spellzTablez and #storage[combozPanelName].spellzTablez > 0 then
-      for _, entry in pairs(storage[combozPanelName].spellzTablez) do
-        if entry.index == index +1 then
-          move = entry
-        end
-        if entry.index == index then
-          move2 = entry
-        end
-      end
-      if move and move2 then
-        move.index = index
-        move2.index = index + 1
-      end
-    end
-    table.sort(storage[combozPanelName].spellzTablez, function(a,b) return a.index < b.index end)
-
-    combozWindow.spellzsz.spellzListz:moveChildToIndex(input, index + 1)
-    combozWindow.spellzsz.spellzListz:ensureChildVisible(input)
+    local index = list:getChildIndex(input)
+    local cfg = storage[combozPanelName]
+    if not cfg or not comboEngine.moveEntry(cfg.spellzTablez, index, index + 1) then return end
+    comboIndex = 0
+    list:moveChildToIndex(input, index + 1)
+    list:ensureChildVisible(input)
   end
 
 
@@ -1715,7 +1701,7 @@ end
   end
 
   combozWindow.dicacombo.onClick = function(widget)
-    modules.corelib.displayInfoBox(tr("Dica!"), "#Edite uma magia dando double click na magia.\n#Para Utilizar a magia de area, deixe-a na 1 linha do combo, desligue o combo e ligue o combo up.\n@Lancelloth")
+    modules.corelib.displayInfoBox(tr("Dica!"), "#Edite uma magia dando double click na magia.\n#Area na primeira linha tem prioridade no Combo e no Combo UP com 2 monstros elegiveis em ate 2 SQM. UP tambem aceita 3 outros jogadores visiveis. Se indisponivel, segue a rotacao.\n@Lancelloth")
   end
 
 
