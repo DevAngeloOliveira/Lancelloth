@@ -58,9 +58,10 @@ LbCcCard < Panel
     height: 17
   LbCcLabel
     id: state
-    anchors.top: heading.top
+    anchors.top: parent.top
     anchors.right: parent.right
     width: 106
+    margin-top: 7
     margin-right: 8
     height: 17
     text-align: right
@@ -69,9 +70,9 @@ LbCcCard < Panel
     id: detail
     anchors.left: heading.left
     anchors.top: heading.bottom
-    anchors.right: action.left
+    anchors.right: parent.right
     margin-top: 4
-    margin-right: 8
+    margin-right: 185
     height: 23
     color: #b0bacc
     text-wrap: true
@@ -209,10 +210,10 @@ LbCcWindow < MainWindow
         id: rows
         anchors.top: separator.bottom
         anchors.left: parent.left
-        anchors.right: scroll.left
+        anchors.right: parent.right
         anchors.bottom: footer.top
         margin-top: 8
-        margin-right: 6
+        margin-right: 20
         margin-bottom: 6
         vertical-scrollbar: scroll
         layout:
