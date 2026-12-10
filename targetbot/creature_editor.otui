@@ -62,6 +62,11 @@ TargetBotCreatureEditorCheckBox < BotSwitch
   margin-top: 7
 
 TargetBotCreatureEditorWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   text: TargetBot creature editor
   width: 500
   height: 425
@@ -141,6 +146,16 @@ TargetBotCreatureEditorWindow < MainWindow
         fit-children: true
   
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: help
     !text: tr('Help & Tutorials')
     anchors.bottom: parent.bottom
@@ -149,6 +164,16 @@ TargetBotCreatureEditorWindow < MainWindow
     @onClick: g_platform.openUrl("http://bot.otclient.ovh/")
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: ok
     !text: tr('Ok')
     anchors.bottom: parent.bottom
@@ -157,6 +182,16 @@ TargetBotCreatureEditorWindow < MainWindow
     width: 60
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: cancel
     !text: tr('Cancel')
     anchors.bottom: parent.bottom

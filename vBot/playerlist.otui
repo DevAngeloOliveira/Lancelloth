@@ -10,9 +10,19 @@ PlayerLabel < UIWidget
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     !text: tr('X')
     anchors.right: parent.right
@@ -25,6 +35,10 @@ PlayerLabel < UIWidget
     tooltip: Remove profile from the list.
 
 Settings < FlatPanel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 1
+  image-color: #ffffff
   padding: 6
   layout:
     type: verticalBox
@@ -85,6 +99,16 @@ tPanel < Panel
     anchors.right: parent.right
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: add
     text: Add Player
     anchors.top: prev.bottom
@@ -94,6 +118,11 @@ tPanel < Panel
     font: verdana-11px-rounded
 
 PlayerListWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('Player List')
   size: 405 356
   @onEscape: self:hide()
@@ -105,6 +134,10 @@ PlayerListWindow < MainWindow
     width: 180
 
   FlatPanel
+    image-source: silver_keep/panel.png
+    image-clip: 0 0 128 80
+    image-border: 1
+    image-color: #ffffff
     id: tmpTabContent
     anchors.top: tmpTabBar.bottom
     anchors.left: parent.left
@@ -137,6 +170,16 @@ PlayerListWindow < MainWindow
     margin-bottom: 8
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont

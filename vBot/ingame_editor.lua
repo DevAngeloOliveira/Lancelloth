@@ -1,10 +1,14 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 setDefaultTab("Tools")
 
 ----------------------------------------------------------------------------- PAINEL SCRIPTS ---------------------------------------------------------------------------------
 
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 ExtrasScrollBar < Panel
   height: 28
   margin-top: 3
@@ -196,13 +200,13 @@ ExtrasWindow < MainWindow
     anchors.bottom: parent.bottom
     size: 45 21
     margin-right: 5
-]])
+]]))
 
 
 
 
 local panelName = "extras"
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 50
@@ -217,7 +221,7 @@ Panel
     height: 50
     text: - SCRIPTS -
 
-  ]], parent)
+  ]]), parent)
   ui:setId(panelName) -- Lancelloth F1 (N01): era PanelName (global nulo)
 
 
@@ -719,7 +723,7 @@ end
 
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 cPanel < Panel
   margin: 3
@@ -769,10 +773,10 @@ cmbComboWindow < MainWindow
     margin-bottom: -5        
 
 
-]])
+]]))
 
 local comboPanelName = "listt"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 35
@@ -787,7 +791,7 @@ Panel
     height: 35
     text: - Combo -
 
-  ]], parent)
+  ]]), parent)
   ui:setId(comboPanelName)
 
   if not storage[comboPanelName] then -- F1 A18: era storage[ComboPanelName] (global nulo)
@@ -826,7 +830,7 @@ TabBar2:setMarginLeft("70")
                 color:setFont("verdana-11px-rounded")
 color:setColor("green")
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 spellzszourceBoxPopupMenu < ComboBoxPopupMenu
 spellzszourceBoxPopupMenuButton < ComboBoxPopupMenuButton
@@ -1020,12 +1024,12 @@ combozWindow < MainWindow
     margin-top: 15
     margin-right: 5 
 
-]])
+]]))
 
 
 
 combozPanelName = "Combo"
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
   height: 30
 
@@ -1039,7 +1043,7 @@ Panel
     height: 30
     text: Configuracao
 
-]],cmbPanel)
+]]),cmbPanel)
 ui:setId(combozPanelName)
 
 if not storage[combozPanelName] or not storage[combozPanelName].spellzTablez then
@@ -1450,7 +1454,7 @@ do
     local cfg = storage[combozPanelName]
     local profiles, reason = model.new(cfg)
     assert(profiles, reason)
-    local panel = setupUI([[
+    local panel = setupUI(lbSilverLayout([[
 Panel
   height: 20
   margin-top: 2
@@ -1485,7 +1489,7 @@ Panel
     font: verdana-11px-rounded
     text: Perfil 1
     tooltip: Clique para renomear o perfil ativo
-]], cmbPanel)
+]]), cmbPanel)
     local function refreshProfile()
       local index, name = profiles.current()
       panel.current:setText(name == ("Perfil " .. index) and name or (index .. " - " .. name))
@@ -1739,7 +1743,7 @@ UI.Separator()
 ------------------------------------------------------------------- TIME SPELL ------------------------------------------------------------------------------------------------
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 
 tsPanel < Panel
@@ -1788,10 +1792,10 @@ timeSpellWindow < MainWindow
     margin-bottom: -5
 
 
-]])
+]]))
 
 local timespellPanelName = "listt"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 30
@@ -1806,7 +1810,7 @@ Panel
     height: 30
     text: - Time Spell -
 
-  ]], parent)
+  ]]), parent)
   ui:setId(timespellPanelName)
 
   if not storage[timespellPanelName] then
@@ -1857,7 +1861,7 @@ color:setColor("orange")
 
 
 
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 
 
 windowUI < MainWindow
@@ -2061,7 +2065,7 @@ windowUI < MainWindow
 
 
 
-]])
+]]))
 
 
 
@@ -2076,7 +2080,7 @@ windowUI < MainWindow
 
 
 timeSpellPanelName = "timespellbot"
-local ui = setupUI([[
+local ui = setupUI(lbSilverLayout([[
 Panel
   height: 100
   BotSwitch
@@ -2098,7 +2102,7 @@ Panel
     height: 30
     text: Configuracao
 
-]], tmsPanel)
+]]), tmsPanel)
 ui:setId(timeSpellPanelName);
 
 local configName = modules.game_bot.contentsPanel.config:getCurrentOption().text;
@@ -2300,7 +2304,7 @@ end
 -- Lancelloth F1 (A11): estilo proprio da linha do TimeSpell, com o corpo da
 -- linha das Curas (hp.lua, LbCurasEntry), que e o que a lista mostrava depois
 -- da 1a edicao. Antes dependia de qual "SpellEntry" tinha carregado por ultimo.
-g_ui.loadUIFromString([[
+g_ui.loadUIFromString(lbSilverLayout([[
 LbTimeSpellEntry < Label
   background-color: alpha
   text-offset: 18 0
@@ -2327,7 +2331,7 @@ LbTimeSpellEntry < Label
     margin-right: 15
     width: 15
     height: 15
-]])
+]]))
 
 local refreshSpells = function()
     if TimeSpellConfig.spells then

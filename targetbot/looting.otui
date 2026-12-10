@@ -1,4 +1,8 @@
 TargetBotLootingPanel < Panel
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 3
+  image-color: #ffffff
   layout:
     type: verticalBox
     fit-children: true

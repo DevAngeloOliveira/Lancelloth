@@ -1,3 +1,7 @@
+-- Silver Keep: decorate only this file's OTUI literals, preserving native behavior.
+if not (Lancelloth and Lancelloth.silverTheme) then pcall(dofile, "/vBot/silver_theme.lua") end
+local lbSilverLayout = Lancelloth and Lancelloth.silverTheme and Lancelloth.silverTheme.layout or function(source) return source end
+
 local uu = modules.game_bot.botWindow
 uu:setText("Lancelloth")
 uu:setFont("verdana-11px-rounded")
@@ -34,15 +38,15 @@ rr:setColor("red")
 
 -- Compact separators only in Main; keep the native styles elsewhere.
 local function compactMainSeparator()
-  setupUI([[
+  setupUI(lbSilverLayout([[
 HorizontalSeparator
   margin-top: 2
   margin-bottom: 1
-]], parent)
+]]), parent)
 end
 
   local loadPanelName = "Outfit"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 17
@@ -59,7 +63,7 @@ Panel
     tooltip: Mudar de roupa
 
 
-  ]], parent)
+  ]]), parent)
 
 
 ui.editOutfit.onClick = function(widget)
@@ -88,7 +92,7 @@ compactMainSeparator()
 
 
   local loadPanelName = "Zoom"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 17
@@ -105,7 +109,7 @@ Panel
     tooltip: Aproximar a tela
 
 
-  ]], parent)
+  ]]), parent)
 
 
 ui.editZoom.onClick = function(widget)
@@ -113,7 +117,7 @@ zoomIn()
 end compactMainSeparator()
 
   local loadPanelName = "Zoom2"
-  local ui = setupUI([[
+  local ui = setupUI(lbSilverLayout([[
 Panel
 
   height: 17
@@ -130,7 +134,7 @@ Panel
     tooltip: Afastar a tela
 
 
-  ]], parent)
+  ]]), parent)
 
 
 ui.editZoom2.onClick = function(widget)
@@ -204,7 +208,7 @@ compactMainSeparator()
 local mkPanelname = "monsterKill"
 if not storage[mkPanelname] then storage[mkPanelname] = { min = false } end
 
-local monsterKill = setupUI([[
+local monsterKill = setupUI(lbSilverLayout([[
 Panel
   margin-top: 1
   height: 90
@@ -262,7 +266,7 @@ Panel
     margin-top: 2
     margin-bottom: 5
     margin-right: 5
-  ]], parent)
+  ]]), parent)
 monsterKill:setId(mkPanelname)
 
 killList = {}
@@ -284,7 +288,7 @@ local displayedCounts = {}
 local function renderKillRow(k, v)
   local row = lbls[k]
   if not row then
-    row = g_ui.loadUIFromString([[
+    row = g_ui.loadUIFromString(lbSilverLayout([[
 Panel
   height: 16
   margin-left: 2
@@ -308,7 +312,7 @@ Panel
     color: orange
     font: verdana-11px-bold
 
-]], monsterKill.content)
+]]), monsterKill.content)
     if not row then return end
     lbls[k] = row
     row.name:setText(k .. ':')

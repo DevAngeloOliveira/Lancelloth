@@ -10,9 +10,19 @@ ProfileLabel < UIWidget
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     !text: tr('X')
     anchors.right: parent.right
@@ -86,6 +96,11 @@ ItemPanel < Panel
     tooltip: Media de consumo por volta, calculada pelo CaveBot Stats. Usada pelos botoes + e -.
 
 SuppliesWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('Supplies')
   size: 430 330
   @onEscape: self:hide()
@@ -219,6 +234,16 @@ SuppliesWindow < MainWindow
     margin-bottom: 8
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont
@@ -230,6 +255,16 @@ SuppliesWindow < MainWindow
     @onClick: self:getParent():hide()
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: increment
     anchors.verticalCenter: prev.verticalCenter
     anchors.right: items.right
@@ -238,6 +273,16 @@ SuppliesWindow < MainWindow
     tooltip: Soma a media (AVG) ao Max de todos os itens.
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: decrement
     anchors.verticalCenter: prev.verticalCenter
     anchors.right: prev.left

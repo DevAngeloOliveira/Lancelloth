@@ -7,7 +7,7 @@ UturaComboBox < ComboBox
 
 CureConditions < Panel
   id: Cure
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 6
   padding: 3
   size: 200 190
@@ -218,7 +218,7 @@ CureConditions < Panel
 
 HoldConditions < Panel
   id: Hold
-  image-source: /images/ui/panel_flat
+  image-source: silver_keep/panel.png
   image-border: 6
   padding: 3
   size: 200 190
@@ -411,6 +411,11 @@ HoldConditions < Panel
     font: cipsoftFont
 
 ConditionsWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   !text: tr('Condition Manager')
   size: 445 280
   @onEscape: self:hide()
@@ -453,6 +458,16 @@ ConditionsWindow < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont

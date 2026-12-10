@@ -126,9 +126,19 @@ AnalyzerPriceLabel < Label
     background-color: #ffffff14
 
   $focus:
-    background-color: #3d5a78
+    background-color: #483568
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: remove
     !text: tr('x')
     anchors.right: parent.right
@@ -201,6 +211,16 @@ AnalyzerProgressBar < ProgressBar
   border: 1 black
 
 AnalyzerButton < Button
+  image-source: silver_keep/button.png
+  image-clip: 0 0 250 38
+  image-border: 3
+  image-color: #ffffff
+  $hover !disabled:
+    image-source: silver_keep/button_hover.png
+    image-clip: 0 0 250 38
+  $pressed:
+    image-source: silver_keep/button_pressed.png
+    image-clip: 0 0 250 38
   height: 22
   margin-bottom: 2
   font: verdana-11px-rounded
@@ -345,6 +365,11 @@ CaveBotStats < MiniWindow
     layout: verticalBox
 
 FeaturesWindow < MainWindow
+  image-source: silver_keep/panel.png
+  image-clip: 0 0 128 80
+  image-border: 6
+  image-border-top: 27
+  image-color: #ffffff
   id: FeaturesWindow
   size: 250 370
   padding: 15
@@ -388,6 +413,16 @@ FeaturesWindow < MainWindow
     focusable: true
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: addItem
     anchors.left: prev.right
     margin-left: 5
@@ -436,6 +471,16 @@ FeaturesWindow < MainWindow
     margin-bottom: 8    
 
   Button
+    image-source: silver_keep/button.png
+    image-clip: 0 0 250 38
+    image-border: 3
+    image-color: #ffffff
+    $hover !disabled:
+      image-source: silver_keep/button_hover.png
+      image-clip: 0 0 250 38
+    $pressed:
+      image-source: silver_keep/button_pressed.png
+      image-clip: 0 0 250 38
     id: closeButton
     !text: tr('Close')
     font: cipsoftFont
