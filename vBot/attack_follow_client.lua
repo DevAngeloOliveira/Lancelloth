@@ -4,18 +4,20 @@ function M.install(settings)
   if Lancelloth.AttackFollow then return Lancelloth.AttackFollow end
   dofile('/vBot/attack_follow.lua')
   local tracker=assert(Lancelloth.attackFollow).new()
-  local service={faulted=false}
+  dofile('/vBot/walk_retry.lua')
+  local retry=assert(Lancelloth.walkRetry).new()
+  local service={faulted=false,walkStatus=retry.status}
   function service.active() return settings.attackFollowTotal==true and not service.faulted end
   local function context()
     local movement=Lancelloth.Movement
     if not service.active() or settings.followz or settings.followr or not movement or not movement.isEnabled()
       or not g_game.isOnline() or not CaveBot or not CaveBot.isOn or CaveBot.isOn()~=false
       or not TargetBot or not TargetBot.isOn or TargetBot.isOn()~=false or g_game.isFollowing()~=false then
-      tracker.reset();return nil
+      tracker.reset();retry.reset();return nil
     end
     local p=g_game.getLocalPlayer()
     local c=g_game.getAttackingCreature()
-    if not p or not c or c==p or c:getHealthPercent()<=0 then tracker.reset();return nil end
+    if not p or not c or c==p or c:getHealthPercent()<=0 then tracker.reset();retry.reset();return nil end
     if not tracker.sync(p:getName(),p,c:getId(),now) then return nil end
     return p,c,movement
   end
@@ -31,7 +33,8 @@ function M.install(settings)
     local pp,cp=p:getPosition(),c:getPosition()
     if not pp or not cp then return end
     tracker.observe(c:getId(),cp)
-    if p:isWalking() or isInPz() then return end
+    if isInPz() then retry.reset();return end
+    if p:isWalking() then return end
     local crossing=Lancelloth.Crossing
     if crossing and crossing.tryAttack then
       local q,toZ=tracker.crossing(pp)
@@ -48,11 +51,12 @@ function M.install(settings)
     local q,precision=tracker.destination(pp)
     if not q then return end
     if g_game.getAttackingCreature()~=c then tracker.reset();return end
-    tracker.reserve()
+    if not retry.allow(p,c:getId(),precision,pp,now) then return end
+    retry.reserve();tracker.reserve()
     movement.dispatch('attack_follow_total',autoWalk,q,20,{precision=precision,ignoreNonPathable=true})
   end
   if type(onAttackingCreatureChange)=='function' then
-    pcall(onAttackingCreatureChange,guarded(function() tracker.reset() end))
+    pcall(onAttackingCreatureChange,guarded(function() tracker.reset();retry.reset() end))
   end
   if type(onCreaturePositionChange)=='function' then
     pcall(onCreaturePositionChange,guarded(function(c,new,old)

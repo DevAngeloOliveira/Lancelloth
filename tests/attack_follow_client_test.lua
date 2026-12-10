@@ -22,4 +22,8 @@ target=c;change(c,nil);settings.followr=true;step(600);eq(#calls,3);settings.fol
 follow=true;step(800);eq(#calls,3);follow=false;pz=true;step(900);eq(#calls,3);pz=false;walking=true;step(1000);eq(#calls,3);walking=false
 step(1100);eq(#calls,4);online=false;step(1200);eq(#calls,4);online=true;step(1300);eq(#calls,5)
 settings.attackFollowTotal=false;step(1400);eq(#calls,5);eq(service.active(),false)
+settings.attackFollowTotal=true;step(1500);eq(#calls,6);step(1600);eq(#calls,7)
+cp={x=11,y=2,z=6};step(1700);eq(#calls,7);step(1800);eq(#calls,7)
+step(1900);eq(#calls,8);eq(service.walkStatus().streak,3)
+pp={x=6,y=2,z=6};step(2000);eq(#calls,9);eq(service.walkStatus().streak,1)
 print('PASS: '..n..' attack follow adapter assertions')

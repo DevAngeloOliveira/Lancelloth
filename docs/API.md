@@ -179,3 +179,6 @@ R.restorePreviousProfile(true)
 
 ## Navigation obstacles
 - `Lancelloth.navigationObstacles.adjacent(origin,known)` prefere origem ou candidato adjacente unico; retorna nil/ambiguous em conflito. `doorBetween` aceita apenas salto cardinal de 2 SQM no mesmo piso. `Crossing.tryDoor(player,target,dest)` exige crossing.doorIds explicitamente configurado e retorna true quando assume uma tentativa, nao quando a porta abriu. Nenhuma acao automatica de portas com lista vazia.
+
+## Walk retry — Follow
+- `Lancelloth.NamedFollow.walkStatus()` e `Lancelloth.AttackFollow.walkStatus()` retornam requests, deferred, streak (saturado em 5), due. Backoff local de 100/250/500/1000/2000 ms entre solicitacoes de autoWalk sem alteracao observada da posicao local, reiniciado por movimento, identidade, alvo, fase de precisao ou retrocesso de clock. Conta solicitacoes antes de despacho (inclusive negadas), nao movimento confirmado. Nao reseta apenas porque o alvo mudou de coordenadas. Sem nova macro, pathfinder, cancelamento de caminho ou storage. Nao atua nos despachos especiais de travessia/porta, que mantem gate proprio, nem nos executores CaveBot/TargetBot; nao resolve flag isWalking permanentemente ativa.

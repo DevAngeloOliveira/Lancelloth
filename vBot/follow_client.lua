@@ -4,7 +4,10 @@ function M.install(settings,getName,dispatch)
   if Lancelloth.NamedFollow then return Lancelloth.NamedFollow end
   dofile('/vBot/follow_tracker.lua')
   local tracker=assert(Lancelloth.followTracker).new()
-  local service={}
+  dofile('/vBot/walk_retry.lua')
+  local retry=assert(Lancelloth.walkRetry).new()
+  local service={walkStatus=retry.status}
+  local lastCreatureId
   local nativeDue,walkDue,lastTime=0,0,nil
   local lastPlayer,lastName,lastMode
   local function context()
@@ -12,10 +15,10 @@ function M.install(settings,getName,dispatch)
     local mode=settings.followr and 'walk' or (settings.followz and 'native' or nil)
     local name=getName()
     if not p or not mode or type(name)~='string' or name:match('^%s*$') then
-      tracker.sync(nil,nil,nil,nil,now);lastPlayer,lastName,lastMode=nil,nil,nil;return nil
+      tracker.sync(nil,nil,nil,nil,now);retry.reset();lastCreatureId=nil;lastPlayer,lastName,lastMode=nil,nil,nil;return nil
     end
     name=name:match('^%s*(.-)%s*$'):lower()
-    if p~=lastPlayer or name~=lastName or mode~=lastMode or (lastTime and now<lastTime) then nativeDue,walkDue=0,0 end
+    if p~=lastPlayer or name~=lastName or mode~=lastMode or (lastTime and now<lastTime) then nativeDue,walkDue=0,0;retry.reset();lastCreatureId=nil end
     lastPlayer,lastName,lastMode,lastTime=p,name,mode,now
     if not tracker.sync(p:getName(),p,name,mode,now) then return nil end
     return p,name,mode
@@ -30,19 +33,23 @@ function M.install(settings,getName,dispatch)
     for _,c in ipairs(list) do
       if c~=p and c:getName():lower()==wanted then
         local q=c:getPosition()
-        if q and q.z==pp.z then target=c;tracker.observe(c:getId(),c:getName(),q,now);break end
+        if q and q.z==pp.z then
+          local cid=c:getId()
+          if lastCreatureId~=cid then retry.reset();lastCreatureId=cid end
+          target=c;tracker.observe(cid,c:getName(),q,now);break
+        end
       end
     end
-    if g_game.isFollowing() then return end
+    if g_game.isFollowing() then retry.reset();return end
     if settings.followz and target and now>=nativeDue and getDistanceBetween(pp,target:getPosition())<=8 then
-      nativeDue=now+200
+      retry.reset();nativeDue=now+200
       dispatch('legacy_follow',g_game.follow,target)
       return
     end
     if mode~='walk' or now<walkDue or p:isWalking() then return end
     local q,precision=tracker.destination(pp)
-    if q then
-      walkDue=now+100
+    if q and retry.allow(p,lastCreatureId or wanted,precision,pp,now) then
+      retry.reserve();walkDue=now+100
       dispatch('legacy_follow_attack',autoWalk,q,20,{ignoreNonPathable=true,precision=precision})
     end
   end
