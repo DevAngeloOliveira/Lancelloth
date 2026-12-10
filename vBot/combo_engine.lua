@@ -42,6 +42,20 @@ function M.countNearbyMonsters(spectators, playerPos, maxDistance, distFn)
   return count
 end
 
+-- getSpectators() is same-floor in native OTCv8; do not count the local character.
+function M.countVisiblePlayers(spectators, localPlayer, playerPos)
+  if type(spectators) ~= "table" or not localPlayer or not playerPos then return 0 end
+  local count = 0
+  for _, creature in ipairs(spectators) do
+    if creature and creature ~= localPlayer and creature.isPlayer and creature:isPlayer()
+        and not (creature.isLocalPlayer and creature:isLocalPlayer()) then
+      local p = creature.getPosition and creature:getPosition()
+      if p and p.z == playerPos.z then count = count + 1 end
+    end
+  end
+  return count
+end
+
 local function checkSpellReady(spell, runtime, reasons, idx, origin)
   if type(spell) ~= "string" or spell:match("%S") == nil then
     reasons[#reasons + 1] = { index = idx, spell = spell, origin = origin, reason = "empty_spell" }
@@ -79,6 +93,9 @@ function M.selectComboSpell(entries, state, runtime)
 
   local specAmount = tonumber(state.specAmount) or 0
   local minAreaMonsters = tonumber(state.minAreaMonsters) or 0
+  local visiblePlayers = tonumber(state.visiblePlayers) or 0
+  local minAreaPlayers = tonumber(state.minAreaPlayers)
+  local playerThreshold = minAreaPlayers and minAreaPlayers > 0 and visiblePlayers >= minAreaPlayers
   local allowArea = state.allowArea and true or false
   local allowCombo = state.allowCombo and true or false
 
@@ -86,7 +103,7 @@ function M.selectComboSpell(entries, state, runtime)
     if type(entry) == "table" and entry.enabled then
       local origin = entry.originz
       if allowArea and origin == "AREA" then
-        if specAmount >= minAreaMonsters then
+        if specAmount >= minAreaMonsters or playerThreshold then
           if checkSpellReady(entry.spellz, runtime, reasons, idx, origin) then
             return entry, reasons
           end

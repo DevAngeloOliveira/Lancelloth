@@ -7,6 +7,7 @@ local marker = 'upicone = addIcon("UP", {item=2137, text="UP"},upzs)'
 local _, last = assert(source:find(marker, first, true))
 local callbacks, casts, cooldown = {}, {}, {}
 local attacking, monsters, scans = true, 3, 0
+local players, otherFloor = 0, 0
 now = 0
 combozPanelName = 'combo'
 storage = {combo={spellzTablez={
@@ -23,6 +24,14 @@ function getSpectators()
   for i=1,monsters do
     result[i]={isMonster=function() return true end,getPosition=function() return {x=1,y=1,z=0} end}
   end
+  result[#result+1]=player
+  for i=1,players do
+    result[#result+1]={isPlayer=function() return true end,getPosition=function() return {x=6,y=4,z=0} end}
+  end
+  for i=1,otherFloor do
+    result[#result+1]={isPlayer=function() return true end,getPosition=function() return {x=1,y=1,z=1} end}
+  end
+  result[#result+1]={isPlayer=function() return true end,isLocalPlayer=function() return true end,getPosition=function() return {x=0,y=0,z=0} end}
   return result
 end
 function say(s) casts[#casts+1]=s end
@@ -45,5 +54,11 @@ u.on=true;tick(3000);tick(3150);tick(4000);expect('one,two,one,two,area');assert
 monsters=2;cooldown.one=true;tick(5000);expect('one,two,one,two,area,two')
 attacking=false;tick(6000);expect('one,two,one,two,area,two')
 attacking=true;cooldown.one=false;u.on=false;tick(6001);expect('one,two,one,two,area,two,one')
-storage.combo=nil;tick(7001);expect('one,two,one,two,area,two,one')
-print('PASS: rotation, shared gate, UP precedence, area filter, cooldown fallback, no target, missing config')
+monsters=0;players=2;otherFloor=1;u.on=true
+tick(7001);expect('one,two,one,two,area,two,one,two')
+tick(8001);expect('one,two,one,two,area,two,one,two,one')
+players=3;tick(9001);expect('one,two,one,two,area,two,one,two,one,two')
+tick(10001);expect('one,two,one,two,area,two,one,two,one,two,area')
+players=2;tick(11001);expect('one,two,one,two,area,two,one,two,one,two,area,one')
+storage.combo=nil;tick(12001);expect('one,two,one,two,area,two,one,two,one,two,area,one')
+print('PASS: rotation, shared gate, UP precedence, monster and visible-player area thresholds, cooldown fallback, no target, missing config')
