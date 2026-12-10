@@ -1912,6 +1912,14 @@ local function lbRunRecovery(kind, preview)
   -- only while conventional Cura is off. Both use the same dispatch gate.
   local R=Lancelloth and Lancelloth.Recovery
   local S=Lancelloth and Lancelloth.Spells
+  if spell and R and R.ownsMystic and R.ownsMystic() then
+    local formula=Lancelloth.MysticDefense.select(function(value) return S.canAttempt(value) end)
+    if formula then
+      if preview then return true end
+      S.tryCast(formula,"mystic_recovery")
+      return true -- local attempt; never infer server confirmation
+    end
+  end
   if spell and lbRegen and R and not R.isEnabled('healbot') and S then
     local hpValue=hppercent()
     local formula=lbRegen.select(hpValue,now)
@@ -1940,6 +1948,12 @@ macro(500, function() lbRecoveryFallback("item") end)
 Lancelloth = Lancelloth or {}
 Lancelloth.Recovery = {
   engine = recoveryEngine,
+  ownsMystic = function()
+    local M=Lancelloth.MysticDefense
+    local S=Lancelloth.Spells
+    return lbRecoveryDispatch~=nil and M~=nil and type(M.select)=="function"
+      and S~=nil and type(S.canAttempt)=="function" and type(S.tryCast)=="function"
+  end,
   hasEligibleSpell = function() return lbRunRecovery("spell", true) == true end,
   applyMysticPreset = function(panelOrTable)
     if type(panelOrTable) == "table" then

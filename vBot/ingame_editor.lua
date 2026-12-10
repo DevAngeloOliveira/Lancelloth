@@ -2582,7 +2582,15 @@ macro(100, "Ant Lizy", function()
   end
 end)
 
-macro(10, "Manashield full", function()
+local lbMysticPolicy
+local mysticLoaded,mysticError=pcall(function()
+  dofile("/vBot/mystic_policy.lua")
+  lbMysticPolicy=assert(Lancelloth.mysticPolicy)
+end)
+if not mysticLoaded then warn("Mystic policy fallback: "..tostring(mysticError)) end
+local lbMysticMacro=macro(10, "Manashield full", function()
+  local R=Lancelloth and Lancelloth.Recovery
+  if R and R.ownsMystic and R.ownsMystic() then return end
   if not player or (g_game.isOnline and not g_game.isOnline()) then return end
   local hpLimit, mpStart = tonumber(storage.vidaa), tonumber(storage.manaas)
   local mpLimit, hpStop = tonumber(storage.manaa), tonumber(storage.vidas)
@@ -2599,6 +2607,16 @@ macro(10, "Manashield full", function()
     lbDefenseCast('Mystic kai', "manashield")
   end
 end)
+
+-- Publish a read-only policy provider; the existing macro switch remains authoritative.
+if lbMysticPolicy and lbMysticMacro and type(lbMysticMacro.isOn)=="function" then
+  Lancelloth.MysticDefense={select=function(allowed)
+    if not lbMysticMacro.isOn() then return nil end
+    return lbMysticPolicy.select(lbMysticPolicy.candidates(storage,{
+      hp=hppercent(),mp=manapercent(),shield=hasManaShield()
+    }),allowed)
+  end}
+end
 
 storage.vidaa = storage.vidaa or "70"
 storage.manaa = storage.manaa or "30"
