@@ -47,3 +47,14 @@ local ndboOk, ndboError = pcall(function()
 end)
 if not ndboOk then warn("Lancelloth NDBO: " .. tostring(ndboError)) end
 setDefaultTab("Main")
+
+-- Runtime v2 bridge: passive installation; start() is an explicit session-only opt-in.
+local runtimeOk, runtimeError = pcall(function()
+  Lancelloth = Lancelloth or {}
+  if not Lancelloth.Runtime then
+    dofile("/vBot/runtime_core.lua")
+    dofile("/vBot/runtime_bridge.lua")
+    assert(Lancelloth.runtimeBridge.install(Lancelloth), "runtime bridge unavailable")
+  end
+end)
+if not runtimeOk then warn("Lancelloth Runtime v2: " .. tostring(runtimeError)) end
