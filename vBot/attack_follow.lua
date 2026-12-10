@@ -18,14 +18,14 @@ function M.new()
   function api.observe(cid,p)
     p=pos(p)
     if not target or target~=cid or not p then return false end
-    if last and last.z~=p.z then trail={pos=last,expires=clock+5000} end
+    if last and last.z~=p.z then trail={pos=last,expires=clock+5000,toZ=p.z} end
     last=p
     return true
   end
   function api.move(cid,old,new)
     old,new=pos(old),pos(new)
     if not target or target~=cid or not old or not new then return false end
-    if old.z~=new.z then trail={pos=old,expires=clock+5000} end
+    if old.z~=new.z then trail={pos=old,expires=clock+5000,toZ=new.z} end
     last=new;return true
   end
   function api.localMove(old,new)
@@ -39,6 +39,11 @@ function M.new()
     if last and last.z==p.z then q,precision=last,1
     elseif trail and trail.pos.z==p.z then q,precision=trail.pos,0 end
     if q and dist(p,q)>precision then return pos(q),precision end
+  end
+  function api.crossing(p)
+    p=pos(p)
+    if not target or not p or not trail or not last or (due and clock<due) then return nil end
+    if trail.pos.z==p.z and last.z==trail.toZ and last.z~=p.z then return pos(trail.pos),trail.toZ end
   end
   function api.reserve() if target then due=clock+100 end end
   return api

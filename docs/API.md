@@ -173,3 +173,6 @@ R.restorePreviousProfile(true)
 
 ## Attack Follow Total — primeiro incremento
 - Checkbox `Attack Follow Total` no painel Scripts, `settings.attackFollowTotal` desligado por padrao. `Lancelloth.AttackFollow.active()` indica controle habilitado e sem falha isolada. Segue apenas alvo de `g_game.getAttackingCreature()`; nova tentativa de caminhada a cada 100 ms quando elegivel, distancia 1 SQM, trilha de transicao por ate 5 s. Perda de selecao limpa estado; nunca chama attack/cancelAttack. Nao cancela caminho ja enviado. Exige MovementCoordinator habilitado, CaveBot/TargetBot desligados, ambos Follow nominais desligados e ausencia de Follow nativo; pausa em PZ ou caminhada. Owner `attack_follow_total`; NDBO Follow/transition cedem quando ativo, escadas manuais permanecem. Sem reataque automatico ou travessia especial nova.
+
+## CrossingPolicy
+- `Lancelloth.crossingPolicy.plan(state)` retorna acao e argumento, ou nil/motivo; sem efeito colateral. `Lancelloth.Crossing.tryAttack(player,target,dest,toZ)` retorna true quando a travessia assumiu a tentativa ou aguarda seu intervalo de 500 ms, nao quando a mudanca de andar foi confirmada. Usa flags de travessia NDBO e alvo ainda selecionado. Nao expande IDs nem altera rotas CaveBot.

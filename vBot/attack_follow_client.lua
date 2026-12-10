@@ -32,6 +32,13 @@ function M.install(settings)
     if not pp or not cp then return end
     tracker.observe(c:getId(),cp)
     if p:isWalking() or isInPz() then return end
+    local crossing=Lancelloth.Crossing
+    if crossing and crossing.tryAttack then
+      local q,toZ=tracker.crossing(pp)
+      if q and g_game.getAttackingCreature()==c and crossing.tryAttack(p,c,q,toZ) then
+        tracker.reserve();return
+      end
+    end
     local q,precision=tracker.destination(pp)
     if not q then return end
     if g_game.getAttackingCreature()~=c then tracker.reset();return end
