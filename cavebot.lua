@@ -54,6 +54,14 @@ local cacheOk,cacheError=pcall(function()
 end)
 if not cacheOk then warn("Lancelloth CreatureCache: "..tostring(cacheError)) end
 
+-- Auxiliary movement coordination: no new macro, no native function override.
+local movementOk,movementError=pcall(function()
+  Lancelloth=Lancelloth or {}
+  dofile("/vBot/movement_coordinator.lua")
+  assert(Lancelloth.movementCoordinator.install(Lancelloth),"MovementCoordinator unavailable")
+end)
+if not movementOk then warn("Lancelloth Movement: "..tostring(movementError)) end
+
 -- Optional NDBO adapters: failures never prevent the original loader from finishing.
 local ndboOk, ndboError = pcall(function()
   dofile("/vBot/ndbo_extensions.lua")

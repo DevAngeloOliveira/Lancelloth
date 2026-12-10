@@ -615,6 +615,17 @@ addCheckBox("followr", "Follow Ataque", false, leftPanel, "Vai seguir o jogador 
 if true then
 end
 
+Lancelloth=Lancelloth or {}
+Lancelloth.LegacyFollowActive=function() return settings.followz==true or settings.followr==true end
+local function lbFollowDispatch(owner,fn,...)
+  local movement=Lancelloth.Movement
+  if movement and movement.isEnabled() then
+    local ok,result=movement.dispatch(owner,fn,...)
+    if not ok then return false end
+    return result
+  end
+  return fn(...)
+end
 local followChange = macro(200, function()
 if settings.followz then
 local followw= storage[followName].player 
@@ -623,7 +634,7 @@ local followw= storage[followName].player
     end
     for _, followcreature in ipairs(g_map.getSpectators(pos(), false)) do
         if (followcreature:getName() == followw and getDistanceBetween(pos(), followcreature:getPosition()) <= 8) then
-            g_game.follow(followcreature)
+            lbFollowDispatch("legacy_follow",g_game.follow,followcreature)
         end
     end
   end
@@ -643,7 +654,7 @@ if settings.followr then
     if not p then
         return
     end
-    if autoWalk(p, 20, { ignoreNonPathable = true, precision = 1 }) then
+    if lbFollowDispatch("legacy_follow_attack",autoWalk,p,20,{ ignoreNonPathable = true, precision = 1 }) then
         delay(100)
     end
   end
