@@ -176,3 +176,6 @@ R.restorePreviousProfile(true)
 
 ## CrossingPolicy
 - `Lancelloth.crossingPolicy.plan(state)` retorna acao e argumento, ou nil/motivo; sem efeito colateral. `Lancelloth.Crossing.tryAttack(player,target,dest,toZ)` retorna true quando a travessia assumiu a tentativa ou aguarda seu intervalo de 500 ms, nao quando a mudanca de andar foi confirmada. Usa flags de travessia NDBO e alvo ainda selecionado. Nao expande IDs nem altera rotas CaveBot.
+
+## Navigation obstacles
+- `Lancelloth.navigationObstacles.adjacent(origin,known)` prefere origem ou candidato adjacente unico; retorna nil/ambiguous em conflito. `doorBetween` aceita apenas salto cardinal de 2 SQM no mesmo piso. `Crossing.tryDoor(player,target,dest)` exige crossing.doorIds explicitamente configurado e retorna true quando assume uma tentativa, nao quando a porta abriu. Nenhuma acao automatica de portas com lista vazia.

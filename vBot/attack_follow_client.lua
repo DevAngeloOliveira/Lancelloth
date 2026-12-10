@@ -39,6 +39,12 @@ function M.install(settings)
         tracker.reserve();return
       end
     end
+    if crossing and crossing.tryDoor then
+      local door=tracker.door(pp)
+      if door and g_game.getAttackingCreature()==c and crossing.tryDoor(p,c,door) then
+        tracker.reserve();return
+      end
+    end
     local q,precision=tracker.destination(pp)
     if not q then return end
     if g_game.getAttackingCreature()~=c then tracker.reset();return end
